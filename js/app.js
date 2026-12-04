@@ -7,6 +7,7 @@ import { debounce, toast } from './utils.js';
 import { initServiceWorker } from './version.js';
 import { findSharedUrl } from './parser.js';
 import { eventsView, newEventView, eventView, eventShopView, eventMenuView } from './events.js';
+import { setBack } from './backlink.js';
 
 const viewEl = document.getElementById('view');
 let currentKey = '';
@@ -29,6 +30,8 @@ function route({ keepScroll = false } = {}) {
   const el = document.createElement('div');
   viewEl.replaceChildren(el);
   if (!keepScroll) document.getElementById('modal-root').innerHTML = '';
+  // Il "torna all'evento" vale solo finché si resta tra evento e ricette
+  if (!['r', 'edit', 'new', 'import', 'ev'].includes(p0)) setBack(null);
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (NAV_OF[p0] || 'recipes')));
   try {
     switch (p0) {

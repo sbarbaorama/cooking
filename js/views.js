@@ -11,6 +11,7 @@ import { SAMPLE_RECIPES } from './samples.js';
 import { seasonInfo, monthName } from './season.js';
 import { webSearchPanel } from './websearch.js';
 import { estimateKcal, recipeKcal } from './nutrition.js';
+import { getBack, setBack, backButton } from './backlink.js';
 
 const listState = { q: '', tag: '', cat: '', sort: 'recent', fav: false, season: false, open: false };
 let draft = null;
@@ -207,7 +208,7 @@ export function recipeView(el, id) {
 
   el.innerHTML = `
     <div class="page-head no-print">
-      <a class="btn ghost" href="#/">← Ricette</a>
+      ${backButton('#/', '← Ricette')}
       <span class="grow"></span>
       <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>👨‍🍳 Cucina</button>
       <a class="btn" href="#/edit/${r.id}">✏️ Modifica</a>
@@ -353,9 +354,29 @@ async function moreMenu(r, factor) {
 export function editView(el, id) {
   const isNew = !id;
   const r = isNew ? { ...blankRecipe(), ...(draft || {}) } : structuredClone(store.get('recipes', id) || {});
-  const fromImport = isNew && !!draft;
+  const fromImport = isNew && !!draft && !draft._fromDish;
+  delete r._fromDish;
   draft = null;
   if (!isNew && !r.id) { el.innerHTML = '<div class="empty">Ricetta non trovata.</div>'; return; }
+  const back = getBack();
+  const forDish = isNew && back?.dish ? back : null; // ricetta di un piatto libero di un evento
+  const cancelHref = forDish ? '#/ev/' + forDish.ev : '#/';
+  /** Dopo il salvataggio: se la ricetta nasce da un piatto libero, la collega al menu e torna all'evento. */
+  const done = (saved) => {
+    if (forDish) {
+      const ev = store.get('events', forDish.ev);
+      const dish = ev?.courses.find((c) => c.id === forDish.course)?.dishes.find((d) => d.id === forDish.dish);
+      if (dish) {
+        dish.recipeId = saved.id; delete dish.title; delete dish.buy;
+        store.upsert('events', ev);
+        setBack({ ev: ev.id, title: ev.title });
+        toast('Ricetta salvata e collegata al menu ✓');
+        location.hash = '#/ev/' + ev.id;
+        return;
+      }
+    }
+    location.hash = '#/r/' + saved.id;
+  };
 
   const all = store.list('recipes');
   const cats = [...new Set(['Antipasti', 'Primi', 'Secondi', 'Contorni', 'Dolci', 'Piatti unici', 'Lievitati', 'Salse', 'Bevande', ...all.map((x) => x.category).filter(Boolean)])];
@@ -363,7 +384,7 @@ export function editView(el, id) {
 
   el.innerHTML = `
     <div class="page-head">
-      <a class="btn ghost" href="${isNew ? '#/' : '#/r/' + r.id}">← Annulla</a>
+      <a class="btn ghost" href="${isNew ? cancelHref : '#/r/' + r.id}">← Annulla</a>
       <h1>${isNew ? 'Nuova ricetta' : 'Modifica ricetta'}</h1>
       <button class="btn primary" data-act="save">💾 Salva</button>
     </div>
@@ -404,7 +425,7 @@ export function editView(el, id) {
       </div>
       <div class="row">
         <button class="btn primary" type="submit">💾 Salva ricetta</button>
-        <a class="btn" href="${isNew ? '#/' : '#/r/' + r.id}">Annulla</a>
+        <a class="btn" href="${isNew ? cancelHref : '#/r/' + r.id}">Annulla</a>
         <span class="grow"></span>
         ${isNew ? '' : '<button type="button" class="btn danger" data-act="del">🗑️ Elimina</button>'}
       </div>
@@ -469,7 +490,7 @@ export function editView(el, id) {
           <li><button data-c="rename">✍️ Salva come “${esc(alt)}”</button></li>
           <li><button data-c="edit">🔤 Scegli un altro nome</button></li>
           ${isNew ? `<li><button data-c="replace">♻️ Sostituisci la ricetta esistente<span class="small muted">Mantiene voti, preferita e volte cucinata</span></button></li>` : ''}
-          <li><button data-c="open">📖 Apri la ricetta esistente</button></li>
+          <li><button data-c="open">${forDish ? '🍽️ Usa la ricetta esistente nel menu' : '📖 Apri la ricetta esistente'}</button></li>
         </ul>
       </div>`);
     m.el.addEventListener('click', (e) => {
@@ -478,13 +499,13 @@ export function editView(el, id) {
       m.close();
       if (c === 'rename') { form.title.value = alt; save(); }
       else if (c === 'edit') { checkTitle(); form.title.focus(); form.title.select(); }
-      else if (c === 'open') location.hash = '#/r/' + other.id;
+      else if (c === 'open') done(other);
       else if (c === 'replace') {
         const keep = { id: other.id, createdAt: other.createdAt, rating: other.rating, favorite: other.favorite, cookedCount: other.cookedCount, lastCooked: other.lastCooked };
         const merged = { ...out, ...keep, title: other.title, image: out.image || other.image, notes: [other.notes, out.notes].filter(Boolean).join('\n\n') };
         store.upsert('recipes', merged);
         toast('Ricetta sostituita ✓');
-        location.hash = '#/r/' + merged.id;
+        done(merged);
       }
     });
   };
@@ -512,8 +533,8 @@ export function editView(el, id) {
     const other = findByTitle(title, r.id);
     if (other) { askDuplicate(other, out); return; }
     store.upsert('recipes', out);
-    toast('Ricetta salvata ✓');
-    location.hash = '#/r/' + out.id;
+    if (!forDish) toast('Ricetta salvata ✓');
+    done(out);
   };
   form.addEventListener('submit', (e) => { e.preventDefault(); save(); });
   el.querySelector('[data-act=save]').onclick = save;
@@ -545,7 +566,7 @@ export function importView(el, params = {}) {
   }
 
   el.innerHTML = `
-    <div class="page-head"><a class="btn ghost" href="#/">← Ricette</a><h1>Aggiungi ricetta</h1></div>
+    <div class="page-head">${backButton('#/', '← Ricette')}<h1>${getBack()?.dish ? 'Ricetta per il menu' : 'Aggiungi ricetta'}</h1></div>
     <div class="tabs" role="tablist">
       <button data-tab="paste" class="${importState.tab === 'paste' ? 'on' : ''}">📋 Incolla testo</button>
       <button data-tab="url" class="${importState.tab === 'url' ? 'on' : ''}">🔗 Da un link</button>

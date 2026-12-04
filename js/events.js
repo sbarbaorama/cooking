@@ -5,6 +5,8 @@ import { parseIngredient, isGroupHeader } from './parser.js';
 import { tokens, ingredientName, prepareHave, findHave, aisleOf, AISLE_ORDER, normText } from './match.js';
 import { normUnit, addShoppingItems, shoppingText, pickRecipe, openModal, thumb, hydrateImages } from './ui.js';
 import { profile } from './menu.js';
+import { setBack } from './backlink.js';
+import { setDraft } from './views.js';
 
 const fresh = (el) => { const n = el.cloneNode(false); el.replaceWith(n); return n; };
 
@@ -249,9 +251,10 @@ export function newEventView(el, params = {}) {
 // ===================== PAGINA DELL'EVENTO =====================
 const MAKE_AHEAD = /torta|crostat|tiramis|semifredd|panna cotta|cheesecake|biscott|budin|mousse|gelat|ragu|brodo|marmellat|confettur|terrin|vitello tonnato|parfait|zuppa inglese|charlotte|salame di cioccolato/;
 
-/** Programma di preparazione calcolato dai tempi delle ricette. */
+/** Programma di preparazione: calcolato dai tempi delle ricette, poi riordinabile a mano (ev.prep). */
+const DAY_MIN = -2; // si può anticipare fino a due giorni prima
 function prepPlan(ev) {
-  const before = [], same = [];
+  const items = [];
   const seen = new Set();
   for (const d of allDishes(ev)) {
     const r = recipeOf(d);
@@ -259,34 +262,79 @@ function prepPlan(ev) {
     seen.add(r.id);
     const tot = r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0)) || null;
     const ahead = MAKE_AHEAD.test(normText(`${r.title} ${r.category || ''}`)) || (tot && tot >= 240);
-    (ahead ? before : same).push({ r, tot });
+    items.push({ r, tot, day: ahead ? -1 : 0 });
   }
-  let t = 17 * 60;
-  for (const x of before) { x.at = t; t += Math.max(30, Math.ceil((x.tot || 60) / 15) * 15); }
   const start = toMin(ev.time);
-  for (const x of same) x.at = start != null ? Math.max(6 * 60, Math.floor((start - (x.tot || 30) - 10) / 5) * 5) : null;
-  same.sort((a, b) => (a.at ?? 0) - (b.at ?? 0) || (b.tot || 0) - (a.tot || 0));
-  return { before, same, start };
+  const sameAt = (x) => (start != null ? Math.max(6 * 60, Math.floor((start - (x.tot || 30) - 10) / 5) * 5) : null);
+  // Ordine automatico: in anticipo nell'ordine del menu, il giorno stesso per orario di inizio
+  const key = (x) => (x.day < 0 ? 0 : sameAt(x) ?? 0);
+  items.sort((a, b) => key(a) - key(b) || (a.day < 0 ? 0 : (b.tot || 0) - (a.tot || 0)));
+  // Scelte fatte a mano: giorno e posizione (le ricette aggiunte dopo vanno in fondo al loro giorno)
+  const P = ev.prep;
+  if (P) {
+    for (const x of items) if (P.day?.[x.r.id] != null) x.day = Math.max(DAY_MIN, Math.min(0, P.day[x.r.id]));
+    const pos = (x) => { const i = (P.order || []).indexOf(x.r.id); return i < 0 ? Infinity : i; };
+    items.sort((a, b) => pos(a) - pos(b));
+  }
+  const groups = [];
+  for (let day = DAY_MIN; day <= 0; day++) {
+    const list = items.filter((x) => x.day === day);
+    if (day < 0) { let t = 17 * 60; for (const x of list) { x.at = t; t += Math.max(30, Math.ceil((x.tot || 60) / 15) * 15); } }
+    else {
+      for (const x of list) x.at = sameAt(x);
+      // Se l'ordine è stato cambiato, nessuna ricetta inizia dopo quella che la segue
+      for (let i = list.length - 2; i >= 0; i--) if (list[i].at != null && list[i + 1].at != null) list[i].at = Math.min(list[i].at, list[i + 1].at);
+    }
+    groups.push({ day, items: list });
+  }
+  return { groups, start, custom: !!P, flat: groups.flatMap((g) => g.items) };
 }
 
 function prepHTML(ev) {
-  const { before, same, start } = prepPlan(ev);
-  if (!before.length && !same.length) return '<p class="small muted" style="margin:0">Aggiungi delle ricette: qui comparirà l’ordine in cui prepararle, calcolato dai loro tempi.</p>';
+  const { groups, start, custom, flat } = prepPlan(ev);
+  if (!flat.length) return '<p class="small muted" style="margin:0">Aggiungi delle ricette: qui comparirà l’ordine in cui prepararle, calcolato dai loro tempi.</p>';
   const d = dateObj(ev);
   const dayName = (x) => x.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric' }).toUpperCase();
-  const row = (x, extra = '') => `<div class="prep-row"><b>${x.at != null ? fmtMin(x.at) : '—'}</b><span><a href="#/r/${x.r.id}">${esc(x.r.title)}</a>${extra}${x.tot ? ` <span class="muted">(${minToText(x.tot)})</span>` : ''}</span></div>`;
+  const LABEL = { '-2': 'DUE GIORNI PRIMA', '-1': 'IL GIORNO PRIMA' };
+  const row = (x, g, i) => {
+    const first = i === 0, last = i === g.items.length - 1;
+    const canUp = !(first && g.day === DAY_MIN), canDown = !(last && g.day === 0);
+    const upTitle = first ? (g.day === -1 ? 'Sposta a due giorni prima' : 'Sposta al giorno prima') : 'Sposta su';
+    const downTitle = last ? (g.day === -1 ? 'Sposta al giorno dell’evento' : 'Sposta al giorno dopo') : 'Sposta giù';
+    return `<div class="prep-row" data-rid="${x.r.id}"><b>${x.at != null ? fmtMin(x.at) : '—'}</b>
+      <span class="grow"><a href="#/r/${x.r.id}">${esc(x.r.title)}</a>${g.day < 0 ? ': prepara in anticipo' : ''}${x.tot ? ` <span class="muted">(${minToText(x.tot)})</span>` : ''}</span>
+      <span class="prep-ctl no-print"><button data-pm="-1" ${canUp ? '' : 'disabled'} title="${upTitle}" aria-label="${upTitle}">${first && canUp ? '⤒' : '↑'}</button><button data-pm="1" ${canDown ? '' : 'disabled'} title="${downTitle}" aria-label="${downTitle}">${last && canDown ? '⤓' : '↓'}</button></span></div>`;
+  };
   let h = '';
-  if (before.length || !ev.shoppedAt) {
-    h += `<div class="prep-head">${d ? dayName(new Date(d.getTime() - 86400000)) + ' · ' : ''}IL GIORNO PRIMA</div>`;
-    if (!ev.shoppedAt && allDishes(ev).length) h += `<div class="prep-row"><b>—</b><span><a href="#/ev/${ev.id}/spesa">Fai la spesa per l’evento</a></span></div>`;
-    h += before.map((x) => row(x, ': prepara in anticipo')).join('');
+  for (const g of groups) {
+    const shopRow = g.day === -1 && !ev.shoppedAt && allDishes(ev).length;
+    if (!g.items.length && !shopRow) continue;
+    if (g.day < 0) h += `<div class="prep-head">${d ? dayName(new Date(d.getTime() + g.day * 86400000)) + ' · ' : ''}${LABEL[g.day]}</div>`;
+    else h += `<div class="prep-head">${d ? dayName(d) + ' · ' : ''}${start != null ? `${KINDS[ev.kind]?.label.toUpperCase() || 'EVENTO'} ALLE ${ev.time}` : 'IL GIORNO DELL’EVENTO'}</div>`;
+    if (shopRow) h += `<div class="prep-row"><b>—</b><span><a href="#/ev/${ev.id}/spesa">Fai la spesa per l’evento</a></span></div>`;
+    h += g.items.map((x, i) => row(x, g, i)).join('');
+    if (g.day === 0 && start != null && g.items.length) h += `<div class="prep-row"><b>${fmtMin(Math.max(0, start - 20))}</b><span>Apparecchia e prepara da bere</span></div>`;
   }
-  if (same.length) {
-    h += `<div class="prep-head">${d ? dayName(d) + ' · ' : ''}${start != null ? `${KINDS[ev.kind]?.label.toUpperCase() || 'EVENTO'} ALLE ${ev.time}` : 'IL GIORNO DELL’EVENTO'}</div>`;
-    h += same.map((x) => row(x)).join('');
-    if (start != null) h += `<div class="prep-row"><b>${fmtMin(Math.max(0, start - 20))}</b><span>Apparecchia e prepara da bere</span></div>`;
+  return h + `<p class="small muted" style="margin:10px 0 0">${custom ? 'Ordine scelto da te; gli orari si adattano. <button class="linkbtn" data-act="prepreset">Ripristina l’ordine automatico</button>' : 'Orari calcolati dai tempi delle ricette: con ↑ e ↓ cambi l’ordine e il giorno.'}</p>`;
+}
+
+/** Sposta una ricetta nel programma: dentro il suo giorno, oppure al giorno prima/dopo se è in cima/in fondo. */
+function movePrep(ev, rid, dir) {
+  const { groups } = prepPlan(ev);
+  const g = groups.find((x) => x.items.some((i) => i.r.id === rid));
+  if (!g) return false;
+  const i = g.items.findIndex((x) => x.r.id === rid);
+  const j = i + dir;
+  if (j >= 0 && j < g.items.length) [g.items[i], g.items[j]] = [g.items[j], g.items[i]];
+  else {
+    const to = groups.find((x) => x.day === g.day + dir);
+    if (!to) return false;
+    const [x] = g.items.splice(i, 1);
+    if (dir < 0) to.items.push(x); else to.items.unshift(x);
   }
-  return h + '<p class="small muted" style="margin:10px 0 0">Orari calcolati dai tempi delle ricette: sono un promemoria, non un obbligo.</p>';
+  const flat = groups.flatMap((x) => x.items.map((it) => ({ id: it.r.id, day: x.day })));
+  ev.prep = { order: flat.map((x) => x.id), day: Object.fromEntries(flat.map((x) => [x.id, x.day])) };
+  return true;
 }
 
 export function eventView(el, id) {
@@ -297,6 +345,7 @@ export function eventView(el, id) {
   const inHouse = shop.filter((i) => i.have).length;
   const activeDiets = DIETS.filter(([k]) => ev.diets?.[k]);
   const recipes = allDishes(ev).map(recipeOf).filter(Boolean);
+  setBack({ ev: ev.id, title: ev.title }); // dalle ricette aperte qui si torna all'evento
 
   el.innerHTML = `
     ${switchTabs('events')}
@@ -328,7 +377,7 @@ export function eventView(el, id) {
               const warns = dishWarnings(r, ev.diets || {});
               return `<div class="dish" data-d="${d.id}">
                 ${r ? thumb(r, 'ev-thumb') : `<div class="ev-thumb">${d.buy ? '🛍️' : '🍽️'}</div>`}
-                <div class="grow"><div class="dish-title">${r ? `<a href="#/r/${r.id}">${esc(r.title)}</a>` : esc(d.title || '?')}</div>
+                <div class="grow"><div class="dish-title">${r ? `<a href="#/r/${r.id}">${esc(r.title)}</a>` : `<button class="linkbtn" data-act="free" title="Crea o collega la ricetta">${esc(d.title || '?')}</button>`}</div>
                   <div class="small muted">${esc(dishMeta(d, r))}</div>
                   ${warns.length ? `<div class="chips dish-warn">${warns.map((w) => `<span class="chip warn sm-chip">${esc(w)}</span>`).join('')}</div>` : ''}</div>
                 <div class="dish-ctl">
@@ -372,10 +421,14 @@ export function eventView(el, id) {
     const course = ev.courses.find((c) => c.id === e.target.closest('[data-c]')?.dataset.c);
     const dish = dishEl && course?.dishes.find((d) => d.id === dishEl.dataset.d);
     if (sv && dish) { dish.servings = Math.max(1, dish.servings + +sv.dataset.sv); saveEvent(ev); redraw(); return; }
+    const pm = e.target.closest('[data-pm]');
+    if (pm) { if (movePrep(ev, pm.closest('[data-rid]').dataset.rid, +pm.dataset.pm)) { saveEvent(ev); redraw(); } return; }
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (!a) return;
     if (a === 'deldish' && dish) { course.dishes = course.dishes.filter((d) => d !== dish); saveEvent(ev); redraw(); }
     else if (a === 'buy' && dish) { dish.buy = !dish.buy; saveEvent(ev); redraw(); }
+    else if (a === 'free' && dish) { if (await freeDishDialog(ev, course, dish)) redraw(); }
+    else if (a === 'prepreset') { delete ev.prep; saveEvent(ev); redraw(); }
     else if (a === 'adddish' && course) {
       const res = await pickRecipe(`${course.name}: aggiungi un piatto`);
       if (res?.recipe) course.dishes.push({ id: uid(), recipeId: res.recipe.id, servings: ev.guests });
@@ -389,7 +442,7 @@ export function eventView(el, id) {
       saveEvent(ev);
       redraw();
     } else if (a === 'addcourse') {
-      const name = await askText('Nuova portata', 'Nome della portata', 'Es. Antipasti, Formaggi, Caffè…');
+      const name = await askText('Nuova portata', 'Nome della portata', { placeholder: 'Es. Antipasti, Formaggi, Caffè…' });
       if (!name) return;
       ev.courses.push({ id: uid(), name, dishes: [] });
       saveEvent(ev);
@@ -400,13 +453,54 @@ export function eventView(el, id) {
   });
 }
 
-function askText(title, label, placeholder = '') {
+/** Piatto libero: scrivere la ricetta, importarla, cercarla sul web o collegarne una già salvata. */
+function freeDishDialog(ev, course, dish) {
+  return new Promise((resolve) => {
+    let acting = false;
+    const m = openModal(`
+      <header><h2>${esc(dish.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <div class="mbody stack">
+        <p class="small muted" style="margin:0">È un piatto libero, senza ricetta. Aggiungi la ricetta: verrà collegata al menu e i suoi ingredienti entreranno nella spesa dell’evento.</p>
+        <ul class="pick-list">
+          <li><button data-f="write">✍️ Scrivi la ricetta<span class="small muted">Si apre l’editor con il nome già compilato</span></button></li>
+          <li><button data-f="import">📋 Incolla o importa da un link</button></li>
+          <li><button data-f="web">🔎 Cerca “${esc(dish.title)}” sul web</button></li>
+          <li><button data-f="link">📖 Usa una ricetta che hai già</button></li>
+          <li><button data-f="rename">🔤 Rinomina il piatto</button></li>
+        </ul>
+      </div>`, { onClose: () => { if (!acting) resolve(false); } });
+    m.el.addEventListener('click', async (e) => {
+      const f = e.target.closest('[data-f]')?.dataset.f;
+      if (!f) return;
+      acting = true;
+      m.close();
+      const pending = { ev: ev.id, title: ev.title, course: course.id, dish: dish.id };
+      if (f === 'write') { setBack(pending); setDraft({ title: dish.title, servings: dish.servings, _fromDish: true }); location.hash = '#/new'; resolve(false); }
+      else if (f === 'import') { setBack(pending); location.hash = '#/import'; resolve(false); }
+      else if (f === 'web') { setBack(pending); location.hash = `#/import?web=name&q=${encodeURIComponent(dish.title)}`; resolve(false); }
+      else if (f === 'link') {
+        const res = await pickRecipe(`Ricetta per “${dish.title}”`, { allowFree: false });
+        if (!res?.recipe) { resolve(false); return; }
+        dish.recipeId = res.recipe.id; delete dish.title; delete dish.buy;
+        saveEvent(ev);
+        toast('Ricetta collegata ✓');
+        resolve(true);
+      } else if (f === 'rename') {
+        const name = await askText('Rinomina il piatto', 'Nome del piatto', { value: dish.title, ok: 'Salva' });
+        if (name) { dish.title = name; saveEvent(ev); }
+        resolve(!!name);
+      }
+    });
+  });
+}
+
+function askText(title, label, { placeholder = '', value = '', ok: okLabel = 'Aggiungi' } = {}) {
   return new Promise((resolve) => {
     let val = null;
     const m = openModal(`
       <header><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
-      <form class="mbody"><label class="field"><span>${esc(label)}</span><input type="text" id="ask" maxlength="60" placeholder="${esc(placeholder)}"></label></form>
-      <footer><button class="btn" data-close>Annulla</button><button class="btn primary" id="ask-ok">Aggiungi</button></footer>`, { onClose: () => resolve(val) });
+      <form class="mbody"><label class="field"><span>${esc(label)}</span><input type="text" id="ask" maxlength="60" placeholder="${esc(placeholder)}" value="${esc(value)}"></label></form>
+      <footer><button class="btn" data-close>Annulla</button><button class="btn primary" id="ask-ok">${esc(okLabel)}</button></footer>`, { onClose: () => resolve(val) });
     const inp = m.el.querySelector('#ask');
     const ok = () => { val = inp.value.trim() || null; m.close(); };
     m.el.querySelector('#ask-ok').onclick = ok;
