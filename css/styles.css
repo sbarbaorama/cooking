@@ -705,6 +705,13 @@ input.invalid { border-color: var(--warn); box-shadow: 0 0 0 3px color-mix(in sr
 .prep-head:first-child { margin-top: 0; }
 .prep-row { display: flex; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--border); font-size: .92rem; }
 .prep-row b { width: 46px; flex: none; font-variant-numeric: tabular-nums; }
+.prep-time { width: 58px; flex: none; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; color: var(--text); background: none; border: 0; padding: 0; }
+button.prep-time { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+button.prep-time:hover { color: var(--accent); }
+.prep-time i { font-style: normal; font-size: .7em; margin-left: 2px; }
+.prep-row .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.prep-dur { display: block; }
+.prep-warn { color: var(--danger); display: block; }
 .prep-row a { color: var(--text); }
 .prep-row { align-items: center; }
 .prep-ctl { display: flex; gap: 4px; flex: none; }

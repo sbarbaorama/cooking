@@ -251,44 +251,78 @@ export function newEventView(el, params = {}) {
 // ===================== PAGINA DELL'EVENTO =====================
 const MAKE_AHEAD = /torta|crostat|tiramis|semifredd|panna cotta|cheesecake|biscott|budin|mousse|gelat|ragu|brodo|marmellat|confettur|terrin|vitello tonnato|parfait|zuppa inglese|charlotte|salame di cioccolato/;
 
-/** Programma di preparazione: calcolato dai tempi delle ricette, poi riordinabile a mano (ev.prep). */
+/** Programma di preparazione: si cucina una cosa alla volta, ma cotture e riposi possono sovrapporsi.
+ *  Dati personalizzati in ev.prep: order (ordine), day (giorno: 0, -1, -2), at (inizio fissato, minuti), dur ({ tot, active }). */
 const DAY_MIN = -2; // si può anticipare fino a due giorni prima
+const AHEAD_START = 17 * 60; // il giorno prima si comincia nel pomeriggio
+const TABLE = 15; // apparecchiare e preparare da bere
+
+/** Durata totale e tempo di lavoro attivo (il resto è cottura o riposo, in cui si può fare altro). */
+function prepDur(ev, r) {
+  const own = ev.prep?.dur?.[r.id];
+  const p = r.prepTime || 0, c = r.cookTime || 0;
+  let tot = r.totalTime || (p + c) || 0;
+  let active = p || (tot ? Math.max(10, Math.round(tot * 0.4 / 5) * 5) : 0);
+  if (!tot) { tot = 30; active = 20; }
+  active = Math.min(active, tot);
+  if (own?.tot) tot = own.tot;
+  if (own?.active != null) active = own.active;
+  return { tot, active: Math.min(active, tot), auto: !own?.tot && own?.active == null, known: !!(r.totalTime || p || c) };
+}
+
 function prepPlan(ev) {
+  const P = ev.prep || {};
   const items = [];
   const seen = new Set();
   for (const d of allDishes(ev)) {
     const r = recipeOf(d);
     if (!r || seen.has(r.id)) continue;
     seen.add(r.id);
-    const tot = r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0)) || null;
-    const ahead = MAKE_AHEAD.test(normText(`${r.title} ${r.category || ''}`)) || (tot && tot >= 240);
-    items.push({ r, tot, day: ahead ? -1 : 0 });
+    const dur = prepDur(ev, r);
+    const ahead = MAKE_AHEAD.test(normText(`${r.title} ${r.category || ''}`)) || dur.tot >= 240;
+    items.push({ r, ...dur, day: ahead ? -1 : 0, pin: P.at?.[r.id] ?? null });
   }
+  // Ordine automatico: prima ciò che richiede più tempo
+  items.sort((a, b) => (a.day < 0 ? 0 : b.tot - a.tot));
+  for (const x of items) if (P.day?.[x.r.id] != null) x.day = Math.max(DAY_MIN, Math.min(0, P.day[x.r.id]));
+  if (P.order) { const pos = (x) => { const i = P.order.indexOf(x.r.id); return i < 0 ? Infinity : i; }; items.sort((a, b) => pos(a) - pos(b)); }
+
   const start = toMin(ev.time);
-  const sameAt = (x) => (start != null ? Math.max(6 * 60, Math.floor((start - (x.tot || 30) - 10) / 5) * 5) : null);
-  // Ordine automatico: in anticipo nell'ordine del menu, il giorno stesso per orario di inizio
-  const key = (x) => (x.day < 0 ? 0 : sameAt(x) ?? 0);
-  items.sort((a, b) => key(a) - key(b) || (a.day < 0 ? 0 : (b.tot || 0) - (a.tot || 0)));
-  // Scelte fatte a mano: giorno e posizione (le ricette aggiunte dopo vanno in fondo al loro giorno)
-  const P = ev.prep;
-  if (P) {
-    for (const x of items) if (P.day?.[x.r.id] != null) x.day = Math.max(DAY_MIN, Math.min(0, P.day[x.r.id]));
-    const pos = (x) => { const i = (P.order || []).indexOf(x.r.id); return i < 0 ? Infinity : i; };
-    items.sort((a, b) => pos(a) - pos(b));
-  }
   const groups = [];
   for (let day = DAY_MIN; day <= 0; day++) {
     const list = items.filter((x) => x.day === day);
-    if (day < 0) { let t = 17 * 60; for (const x of list) { x.at = t; t += Math.max(30, Math.ceil((x.tot || 60) / 15) * 15); } }
-    else {
-      for (const x of list) x.at = sameAt(x);
-      // Se l'ordine è stato cambiato, nessuna ricetta inizia dopo quella che la segue
-      for (let i = list.length - 2; i >= 0; i--) if (list[i].at != null && list[i + 1].at != null) list[i].at = Math.min(list[i].at, list[i + 1].at);
+    if (day < 0 || start == null) {
+      // In anticipo (o senza orario dell'evento): uno dopo l'altro, si attacca appena finito il lavoro attivo
+      let t = day < 0 ? AHEAD_START : 9 * 60;
+      for (const x of list) { x.at = x.pin ?? t; t = Math.max(t, x.at + x.active); }
+    } else {
+      // Il giorno stesso: all'indietro dall'ora dell'evento, tutto pronto per l'inizio
+      let free = start - TABLE - 5; // prima di apparecchiare
+      for (let i = list.length - 1; i >= 0; i--) {
+        const x = list[i];
+        x.at = x.pin ?? Math.floor(Math.min(start - x.tot, free - x.active) / 5) * 5;
+        free = Math.min(free, x.at);
+      }
+    }
+    for (const x of list) x.end = x.at + x.tot;
+    list.sort((a, b) => a.at - b.at);
+    // Controlli: lavoro attivo sovrapposto, piatto pronto dopo l'inizio, troppo presto
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
+      x.warn = [];
+      const clash = list.find((y, j) => j !== i && y.at <= x.at && x.at < y.at + y.active && (y.at < x.at || j < i));
+      if (clash) x.warn.push(`mentre prepari ${clash.r.title}`);
+      if (day === 0 && start != null && x.end > start) x.warn.push(`pronto alle ${fmtMin(x.end)}, dopo l’inizio`);
+      if (x.at < 0 || x.at >= 24 * 60) x.warn.push('orario fuori dalla giornata');
+      else if (day === 0 && x.at < 6 * 60) x.warn.push('molto presto: anticipalo al giorno prima?');
     }
     groups.push({ day, items: list });
   }
-  return { groups, start, custom: !!P, flat: groups.flatMap((g) => g.items) };
+  const custom = !!(P.order || (P.at && Object.keys(P.at).length));
+  return { groups, start, custom, flat: groups.flatMap((g) => g.items) };
 }
+
+const fmtT = (m) => fmtMin(((m % 1440) + 1440) % 1440);
 
 function prepHTML(ev) {
   const { groups, start, custom, flat } = prepPlan(ev);
@@ -299,11 +333,15 @@ function prepHTML(ev) {
   const row = (x, g, i) => {
     const first = i === 0, last = i === g.items.length - 1;
     const canUp = !(first && g.day === DAY_MIN), canDown = !(last && g.day === 0);
-    const upTitle = first ? (g.day === -1 ? 'Sposta a due giorni prima' : 'Sposta al giorno prima') : 'Sposta su';
-    const downTitle = last ? (g.day === -1 ? 'Sposta al giorno dell’evento' : 'Sposta al giorno dopo') : 'Sposta giù';
-    return `<div class="prep-row" data-rid="${x.r.id}"><b>${x.at != null ? fmtMin(x.at) : '—'}</b>
-      <span class="grow"><a href="#/r/${x.r.id}">${esc(x.r.title)}</a>${g.day < 0 ? ': prepara in anticipo' : ''}${x.tot ? ` <span class="muted">(${minToText(x.tot)})</span>` : ''}</span>
-      <span class="prep-ctl no-print"><button data-pm="-1" ${canUp ? '' : 'disabled'} title="${upTitle}" aria-label="${upTitle}">${first && canUp ? '⤒' : '↑'}</button><button data-pm="1" ${canDown ? '' : 'disabled'} title="${downTitle}" aria-label="${downTitle}">${last && canDown ? '⤓' : '↓'}</button></span></div>`;
+    const upTitle = first ? (g.day === -1 ? 'Sposta a due giorni prima' : 'Sposta al giorno prima') : 'Sposta prima';
+    const downTitle = last ? (g.day === -1 ? 'Sposta al giorno dell’evento' : 'Sposta al giorno dopo') : 'Sposta dopo';
+    const passive = x.tot - x.active;
+    return `<div class="prep-row ${x.warn.length ? 'clash' : ''}" data-rid="${x.r.id}">
+      <button class="prep-time" data-act="preptime" title="Cambia orario e durata">${fmtT(x.at)}${x.pin != null ? '<i aria-label="orario fissato">📌</i>' : ''}</button>
+      <span class="grow"><a href="#/r/${x.r.id}">${esc(x.r.title)}</a>
+        <span class="small muted prep-dur">${minToText(x.tot)}${passive > 0 ? ` · ${minToText(x.active)} di lavoro` : ''}${x.auto && !x.known ? ' (stima)' : ''} · pronto alle ${fmtT(x.end)}</span>
+        ${x.warn.map((w) => `<span class="small prep-warn">⚠️ ${esc(w)}</span>`).join('')}</span>
+      <span class="prep-ctl no-print"><button data-act="preptime" title="Cambia orario e durata" aria-label="Cambia orario e durata">⏱</button><button data-pm="-1" ${canUp ? '' : 'disabled'} title="${upTitle}" aria-label="${upTitle}">${first && canUp ? '⤒' : '↑'}</button><button data-pm="1" ${canDown ? '' : 'disabled'} title="${downTitle}" aria-label="${downTitle}">${last && canDown ? '⤓' : '↓'}</button></span></div>`;
   };
   let h = '';
   for (const g of groups) {
@@ -311,11 +349,13 @@ function prepHTML(ev) {
     if (!g.items.length && !shopRow) continue;
     if (g.day < 0) h += `<div class="prep-head">${d ? dayName(new Date(d.getTime() + g.day * 86400000)) + ' · ' : ''}${LABEL[g.day]}</div>`;
     else h += `<div class="prep-head">${d ? dayName(d) + ' · ' : ''}${start != null ? `${KINDS[ev.kind]?.label.toUpperCase() || 'EVENTO'} ALLE ${ev.time}` : 'IL GIORNO DELL’EVENTO'}</div>`;
-    if (shopRow) h += `<div class="prep-row"><b>—</b><span><a href="#/ev/${ev.id}/spesa">Fai la spesa per l’evento</a></span></div>`;
+    if (shopRow) h += `<div class="prep-row"><b class="prep-time">—</b><span><a href="#/ev/${ev.id}/spesa">Fai la spesa per l’evento</a></span></div>`;
     h += g.items.map((x, i) => row(x, g, i)).join('');
-    if (g.day === 0 && start != null && g.items.length) h += `<div class="prep-row"><b>${fmtMin(Math.max(0, start - 20))}</b><span>Apparecchia e prepara da bere</span></div>`;
+    if (g.day === 0 && start != null && g.items.length) h += `<div class="prep-row"><b class="prep-time">${fmtT(start - TABLE - 5)}</b><span>Apparecchia e prepara da bere</span></div>`;
   }
-  return h + `<p class="small muted" style="margin:10px 0 0">${custom ? 'Ordine scelto da te; gli orari si adattano. <button class="linkbtn" data-act="prepreset">Ripristina l’ordine automatico</button>' : 'Orari calcolati dai tempi delle ricette: con ↑ e ↓ cambi l’ordine e il giorno.'}</p>`;
+  return h + `<p class="small muted" style="margin:10px 0 0">${custom
+    ? 'Ordine e orari scelti da te. <button class="linkbtn" data-act="prepreset">Ripristina il calcolo automatico</button>'
+    : 'Calcolato per una persona che cucina una cosa alla volta: cotture e riposi si sovrappongono, il lavoro attivo no. Tocca l’orario per cambiarlo, con ↑ e ↓ cambi ordine e giorno.'}</p>`;
 }
 
 /** Sposta una ricetta nel programma: dentro il suo giorno, oppure al giorno prima/dopo se è in cima/in fondo. */
@@ -325,7 +365,9 @@ function movePrep(ev, rid, dir) {
   if (!g) return false;
   const i = g.items.findIndex((x) => x.r.id === rid);
   const j = i + dir;
-  if (j >= 0 && j < g.items.length) [g.items[i], g.items[j]] = [g.items[j], g.items[i]];
+  const at = { ...(ev.prep?.at || {}) };
+  delete at[rid]; // chi si sposta perde l'orario fissato, e così il vicino con cui si scambia
+  if (j >= 0 && j < g.items.length) { delete at[g.items[j].r.id]; [g.items[i], g.items[j]] = [g.items[j], g.items[i]]; }
   else {
     const to = groups.find((x) => x.day === g.day + dir);
     if (!to) return false;
@@ -333,8 +375,67 @@ function movePrep(ev, rid, dir) {
     if (dir < 0) to.items.push(x); else to.items.unshift(x);
   }
   const flat = groups.flatMap((x) => x.items.map((it) => ({ id: it.r.id, day: x.day })));
-  ev.prep = { order: flat.map((x) => x.id), day: Object.fromEntries(flat.map((x) => [x.id, x.day])) };
+  ev.prep = { ...ev.prep, order: flat.map((x) => x.id), day: Object.fromEntries(flat.map((x) => [x.id, x.day])), at };
   return true;
+}
+
+/** Orario di inizio e durata di una ricetta nel programma. Restituisce true se ha cambiato qualcosa. */
+function prepTimeDialog(ev, rid) {
+  const x = prepPlan(ev).flat.find((i) => i.r.id === rid);
+  if (!x) return Promise.resolve(false);
+  const r = x.r;
+  return new Promise((resolve) => {
+    let changed = false;
+    const m = openModal(`
+      <header><h2>${esc(r.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <form class="mbody stack" autocomplete="off">
+        <div class="ev-when">
+          <label class="field"><span>Inizio</span><input type="time" name="at" value="${fmtT(x.at)}"></label>
+          <label class="field"><span>Durata (min)</span><input type="number" name="tot" min="5" max="2880" step="5" value="${x.tot}"></label>
+          <label class="field"><span>Lavoro (min)</span><input type="number" name="active" min="0" max="2880" step="5" value="${x.active}"></label>
+        </div>
+        <p class="small muted" style="margin:0">Il <b>lavoro</b> è il tempo in cui sei impegnato ai fornelli; il resto (cottura in forno, lievitazione, riposo in frigo) lascia libero di preparare altro. Pronto alle <b id="pt-end">${fmtT(x.end)}</b>.</p>
+        ${x.pin != null ? '<p class="small" style="margin:0">📌 Orario fissato da te: gli altri piatti si organizzano attorno.</p>' : ''}
+        <label class="row small"><input type="checkbox" name="save"> Aggiorna anche i tempi della ricetta</label>
+      </form>
+      <footer><button class="btn ghost" data-act="auto">Calcola in automatico</button><span class="grow"></span><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="ok">Salva</button></footer>`,
+    { onClose: () => resolve(changed) });
+    const f = m.el.querySelector('form');
+    const upd = () => { const a = toMin(f.at.value); m.el.querySelector('#pt-end').textContent = a != null ? fmtT(a + (+f.tot.value || 0)) : '—'; };
+    f.addEventListener('input', upd);
+    const P = () => (ev.prep = { ...ev.prep, at: { ...(ev.prep?.at || {}) }, dur: { ...(ev.prep?.dur || {}) } });
+    m.el.querySelector('[data-act=auto]').onclick = () => {
+      const p = P(); delete p.at[rid]; delete p.dur[rid];
+      saveEvent(ev); changed = true; m.close();
+    };
+    const ok = () => {
+      const p = P();
+      const tot = Math.max(5, Math.round(+f.tot.value || x.tot));
+      const active = Math.min(tot, Math.max(0, Math.round(+f.active.value || 0)));
+      if (tot !== x.tot || active !== x.active) p.dur[rid] = { tot, active };
+      const at = toMin(f.at.value);
+      if (at != null && at !== x.at) {
+        // Il piatto si mette in fila in base al nuovo orario, così gli altri si organizzano prima e dopo
+        const groups = prepPlan(ev).groups; // orari attuali degli altri, prima di fissare questo
+        p.at[rid] = at;
+        const g = groups.find((y) => y.items.some((i) => i.r.id === rid));
+        const others = g.items.filter((i) => i.r.id !== rid);
+        const k = others.findIndex((i) => i.at > at);
+        others.splice(k < 0 ? others.length : k, 0, x);
+        g.items = others;
+        const flat = groups.flatMap((y) => y.items.map((i) => ({ id: i.r.id, day: y.day })));
+        p.order = flat.map((y) => y.id);
+        p.day = Object.fromEntries(flat.map((y) => [y.id, y.day]));
+      }
+      if (f.save.checked) {
+        store.upsert('recipes', { ...r, prepTime: active || null, cookTime: tot - active || null, totalTime: tot });
+        delete p.dur[rid];
+      }
+      saveEvent(ev); changed = true; m.close();
+    };
+    m.el.querySelector('[data-act=ok]').onclick = ok;
+    f.onsubmit = (e) => { e.preventDefault(); ok(); };
+  });
 }
 
 export function eventView(el, id) {
@@ -428,7 +529,8 @@ export function eventView(el, id) {
     if (a === 'deldish' && dish) { course.dishes = course.dishes.filter((d) => d !== dish); saveEvent(ev); redraw(); }
     else if (a === 'buy' && dish) { dish.buy = !dish.buy; saveEvent(ev); redraw(); }
     else if (a === 'free' && dish) { if (await freeDishDialog(ev, course, dish)) redraw(); }
-    else if (a === 'prepreset') { delete ev.prep; saveEvent(ev); redraw(); }
+    else if (a === 'prepreset') { ev.prep = ev.prep?.dur ? { dur: ev.prep.dur } : undefined; if (!ev.prep) delete ev.prep; saveEvent(ev); redraw(); }
+    else if (a === 'preptime') { if (await prepTimeDialog(ev, e.target.closest('[data-rid]').dataset.rid)) redraw(); }
     else if (a === 'adddish' && course) {
       const res = await pickRecipe(`${course.name}: aggiungi un piatto`);
       if (res?.recipe) course.dishes.push({ id: uid(), recipeId: res.recipe.id, servings: ev.guests });
