@@ -6,6 +6,7 @@ import { pantryView, shoppingView, planView, settingsView } from './views-home.j
 import { debounce, toast } from './utils.js';
 import { initServiceWorker } from './version.js';
 import { findSharedUrl } from './parser.js';
+import { eventsView, newEventView, eventView, eventShopView, eventMenuView } from './events.js';
 
 const viewEl = document.getElementById('view');
 let currentKey = '';
@@ -18,11 +19,11 @@ function parseHash() {
   return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), params };
 }
 
-const NAV_OF = { '': 'recipes', r: 'recipes', edit: 'recipes', new: 'recipes', import: 'recipes', pantry: 'pantry', shopping: 'shopping', plan: 'plan', settings: 'settings' };
+const NAV_OF = { '': 'recipes', r: 'recipes', edit: 'recipes', new: 'recipes', import: 'recipes', pantry: 'pantry', shopping: 'shopping', plan: 'plan', events: 'plan', ev: 'plan', settings: 'settings' };
 
 function route({ keepScroll = false } = {}) {
   const { parts, params } = parseHash();
-  const [p0 = '', p1] = parts;
+  const [p0 = '', p1, p2] = parts;
   const key = parts.join('/');
   const y = window.scrollY;
   const el = document.createElement('div');
@@ -39,6 +40,12 @@ function route({ keepScroll = false } = {}) {
       case 'pantry': pantryView(el); break;
       case 'shopping': shoppingView(el); break;
       case 'plan': planView(el); break;
+      case 'events': if (p1 === 'new') newEventView(el, params); else eventsView(el); break;
+      case 'ev':
+        if (p2 === 'spesa') eventShopView(el, p1);
+        else if (p2 === 'menu') eventMenuView(el, p1);
+        else eventView(el, p1);
+        break;
       case 'settings': settingsView(el); break;
       default: recipesView(el);
     }
@@ -46,7 +53,7 @@ function route({ keepScroll = false } = {}) {
     console.error(e);
     el.innerHTML = `<div class="empty"><span class="big">⚠️</span>Si è verificato un errore: ${String(e.message || e)}<br><a href="#/">Torna alle ricette</a></div>`;
   }
-  const title = { '': 'Ricette', r: 'Ricetta', edit: 'Modifica', new: 'Nuova ricetta', import: 'Aggiungi ricetta', pantry: 'Dispensa', shopping: 'Spesa', plan: 'Menu', settings: 'Altro' }[p0];
+  const title = { '': 'Ricette', r: 'Ricetta', edit: 'Modifica', new: 'Nuova ricetta', import: 'Aggiungi ricetta', pantry: 'Dispensa', shopping: 'Spesa', plan: 'Menu', events: 'Eventi', ev: 'Evento', settings: 'Altro' }[p0];
   document.title = title ? `${title} · Ricettario` : 'Ricettario';
   if (keepScroll && key === currentKey) window.scrollTo(0, y);
   else window.scrollTo(0, 0);
@@ -56,7 +63,7 @@ function route({ keepScroll = false } = {}) {
 /** Ridisegna la schermata dopo una sincronizzazione, ma non mentre si sta scrivendo. */
 function softRerender() {
   const { parts } = parseHash();
-  if (['edit', 'new', 'import'].includes(parts[0])) return;
+  if (['edit', 'new', 'import'].includes(parts[0]) || (parts[0] === 'events' && parts[1] === 'new')) return;
   const a = document.activeElement;
   if (a && viewEl.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   if (document.querySelector('#modal-root .modal, .cook')) return;

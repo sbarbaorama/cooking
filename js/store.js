@@ -2,14 +2,14 @@
 import * as db from './db.js';
 import { uid, now } from './utils.js';
 
-export const COLLECTIONS = ['recipes', 'pantry', 'shopping', 'plan'];
+export const COLLECTIONS = ['recipes', 'pantry', 'shopping', 'plan', 'events'];
 export const DEFAULT_STAPLES = ['sale', 'pepe', 'acqua', 'olio extravergine di oliva'];
 const TOMBSTONE_TTL = 1000 * 60 * 60 * 24 * 180; // 180 giorni
 
 export function emptyData() {
   return {
     app: 'ricettario', schema: 1,
-    recipes: [], pantry: [], shopping: [], plan: [],
+    recipes: [], pantry: [], shopping: [], plan: [], events: [],
     prefs: { staples: [...DEFAULT_STAPLES], categories: [], updatedAt: 0 },
   };
 }

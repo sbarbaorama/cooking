@@ -314,6 +314,7 @@ async function moreMenu(r, factor) {
     <header><h2>${esc(r.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
     <div class="mbody"><ul class="pick-list">
       <li><button data-m="plan">📅 Aggiungi al menu della settimana</button></li>
+      <li><button data-m="event">🎉 Aggiungi a un evento</button></li>
       <li><button data-m="wa">💬 Invia su WhatsApp</button></li>
       <li><button data-m="share">📤 Condividi / copia testo</button></li>
       <li><button data-m="print">🖨️ Stampa</button></li>
@@ -338,6 +339,9 @@ async function moreMenu(r, factor) {
       location.hash = '#/edit/' + copy.id;
     } else if (act === 'del') {
       if (await confirmDialog(`Eliminare “${r.title}”?`, 'Elimina', true)) { store.remove('recipes', r.id); toast('Ricetta eliminata'); location.hash = '#/'; }
+    } else if (act === 'event') {
+      const { eventAddDialog } = await import('./events.js');
+      eventAddDialog(r);
     } else if (act === 'plan') {
       const { planAddDialog } = await import('./views-home.js');
       planAddDialog(r);

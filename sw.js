@@ -5,7 +5,7 @@ const VERSION = 'ricettario-v10';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/utils.js', './js/db.js', './js/store.js', './js/github.js',
-  './js/parser.js', './js/match.js', './js/ui.js', './js/views.js', './js/views-home.js', './js/samples.js', './js/season.js', './js/version.js', './js/menu.js', './js/websearch.js', './js/nutrition.js',
+  './js/parser.js', './js/match.js', './js/ui.js', './js/views.js', './js/views-home.js', './js/samples.js', './js/season.js', './js/version.js', './js/menu.js', './js/websearch.js', './js/nutrition.js', './js/events.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './fonts/dm-sans.woff2', './fonts/fraunces.woff2',
 ];

@@ -10,6 +10,7 @@ import { thumb, hydrateImages, addToShopping, shoppingText, pickRecipe, openModa
 import { isConfigured, sync, testConnection, guessDevice } from './github.js';
 import { loadSamples } from './views.js';
 import { appVersion, checkForUpdate, forceUpdate } from './version.js';
+import { switchTabs } from './events.js';
 
 const fresh = (el) => { const n = el.cloneNode(false); el.replaceWith(n); return n; };
 const daysTo = (d) => (d ? Math.round((new Date(d + 'T00:00') - new Date(isoDate(new Date()) + 'T00:00')) / 86400000) : null);
@@ -408,6 +409,7 @@ export function planView(el) {
   const fmt = (d) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 
   el.innerHTML = `
+    ${switchTabs('week')}
     <div class="page-head"><h1>Menu della settimana</h1>
       <div class="row nowrap">
         <button class="btn icon" data-w="-1" aria-label="Settimana precedente">‹</button>

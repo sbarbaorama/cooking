@@ -104,7 +104,7 @@ const UNIT_NORM = {
   cucchiaio: ['cucchiai', 1], cucchiai: ['cucchiai', 1], cucchiaino: ['cucchiaini', 1], cucchiaini: ['cucchiaini', 1],
   spicchio: ['spicchi', 1], spicchi: ['spicchi', 1], fetta: ['fette', 1], fette: ['fette', 1],
 };
-function normUnit(u) {
+export function normUnit(u) {
   const k = (u || '').toLowerCase().replace(/\.$/, '');
   return UNIT_NORM[k] || [k, 1];
 }
@@ -154,6 +154,32 @@ export function addToShopping(lines, { recipe = null, factor = 1, skipPantry = t
   }
   if (touched.length) store.upsertMany('shopping', touched);
   return { added, skipped };
+}
+
+/**
+ * Aggiunge alla spesa prodotti già calcolati ({ name, key, qty, unit, extra }), sommandoli a quelli presenti.
+ * `label` compare sotto il prodotto ("per …").
+ */
+export function addShoppingItems(list, label = '') {
+  const items = store.list('shopping');
+  const touched = [];
+  for (const n of list) {
+    const ex = n.key && items.find((i) => !i.checked && i.key === n.key);
+    if (ex) {
+      if (n.qty != null && ex.qty != null && ex.unit === n.unit) ex.qty += n.qty;
+      else if (n.qty != null) ex.extra = [ex.extra, `${fmtQty(n.qty)} ${n.unit}`.trim()].filter(Boolean).join(' + ');
+      if (n.extra) ex.extra = [ex.extra, n.extra].filter(Boolean).join(' + ');
+      if (label && !(ex.recipes || []).includes(label)) ex.recipes = [...(ex.recipes || []), label];
+      if (!touched.includes(ex)) touched.push(ex);
+    } else {
+      const it = { name: n.name, qty: n.qty, unit: n.qty != null ? n.unit : '', key: n.key, aisle: aisleOf(n.name), checked: false, recipes: label ? [label] : [] };
+      if (n.extra) it.extra = n.extra;
+      items.push(it);
+      touched.push(it);
+    }
+  }
+  if (touched.length) store.upsertMany('shopping', touched);
+  return touched.length;
 }
 
 // ===== Timer =====
