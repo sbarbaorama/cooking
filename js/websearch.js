@@ -41,7 +41,7 @@ export function webSearchPanel(el, init = {}, { onLink } = {}) {
           <button type="button" data-v="ing" class="${st.mode === 'ing' ? 'on' : ''}">🧺 Per ingredienti</button>
         </div>
         ${st.mode === 'name' ? `
-          <div class="add-row"><div class="search grow"><input type="search" id="wq" placeholder="Es. parmigiana di melanzane, torta di mele…" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search"></div>
+          <div class="add-row"><div class="search grow"><input type="search" id="wq" aria-label="Cerca ricette sul web" placeholder="Es. parmigiana di melanzane, torta di mele…" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search"></div>
             <button class="btn primary" data-act="go">🔎 Cerca</button></div>`
         : `
           <div class="add-row"><input type="text" id="wi" placeholder="Aggiungi un ingrediente (es. zucca) e premi Invio" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="addi">＋</button></div>

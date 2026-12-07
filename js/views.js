@@ -1,6 +1,6 @@
 // Schermate delle ricette: elenco, dettaglio, modifica, importazione
 import * as store from './store.js';
-import { esc, toast, minToText, fmtDate, confirmDialog, recipeEmoji, debounce, shareWhatsApp } from './utils.js';
+import { esc, toast, minToText, fmtDate, confirmDialog, recipeEmoji, debounce, shareWhatsApp, fieldError } from './utils.js';
 import {
   parseIngredient, formatIngredient, isGroupHeader, blankRecipe, parseRecipeText, fetchRecipeFromUrl,
   recipeFromBookmarklet, recipeToText, cleanRecipeUrl, asSectionLine,
@@ -15,6 +15,18 @@ import { getBack, setBack, backButton } from './backlink.js';
 
 const listState = { q: '', tag: '', cat: '', sort: 'recent', fav: false, season: false, open: false };
 let draft = null;
+
+/** Elimina la ricetta subito, con "Annulla" nell'avviso al posto della conferma. */
+function deleteRecipe(r) {
+  const copy = structuredClone(store.get('recipes', r.id) || r);
+  store.remove('recipes', r.id);
+  // L'avviso va mostrato dopo il cambio di schermata, che chiude gli avvisi con azione
+  window.addEventListener('hashchange', () => {
+    toast(`“${r.title}” eliminata`, 7000, { label: 'Annulla', fn: () => { store.upsert('recipes', copy); location.hash = `#/r/${r.id}`; } });
+  }, { once: true });
+  location.hash = '#/';
+}
+
 export function setDraft(r) { draft = r; }
 
 const totalTime = (r) => r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0)) || null;
@@ -50,7 +62,7 @@ export function recipesView(el) {
     </div>
     <div class="lib-filters ${listState.open ? 'open' : ''}" id="lib">
     <div class="toolbar">
-      <div class="search"><input type="search" id="q" placeholder="Cerca per nome, ingrediente o tag…" value="${esc(listState.q)}" autocomplete="off"></div>
+      <div class="search"><input type="search" id="q" placeholder="Cerca ricette o ingredienti" aria-label="Cerca ricette per nome, ingrediente o tag" aria-keyshortcuts="/" value="${esc(listState.q)}" autocomplete="off"><kbd class="kbd-hint" title="Premi / per cercare">/</kbd></div>
       <button class="btn filter-toggle" id="ftoggle" aria-expanded="${listState.open}" aria-controls="fset">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtri<span class="fcount" id="fcount"></span></button>
       <div class="filter-set" id="fset">
@@ -195,32 +207,32 @@ export function recipeView(el, id) {
     if (p.header) return `<li class="group">${esc(p.name)}</li>`;
     const tok = tokens(ingredientName(p));
     const have = tok.length && (findHave(tok, H) ? 'in dispensa' : findHave(tok, S) ? 'sempre in casa' : '');
-    return `<li class="${detailState.done.has(i) ? 'done' : ''}"><input type="checkbox" data-ing="${i}" ${detailState.done.has(i) ? 'checked' : ''} aria-label="Fatto">
-      <span>${esc(formatIngredient(p, factor))}</span>${have ? `<span class="have chip ok">✓ ${have}</span>` : ''}</li>`;
+    return `<li class="${detailState.done.has(i) ? 'done' : ''}"><label class="ing-row"><input type="checkbox" data-ing="${i}" ${detailState.done.has(i) ? 'checked' : ''}>
+      <span>${esc(formatIngredient(p, factor))}</span></label>${have ? `<span class="have chip ok">✓ ${have}</span>` : ''}</li>`;
   }).join('');
 
   let n = 0;
   const stepsHTML = r.steps.map((s, i) => {
     if (isGroupHeader(s)) return `<li style="padding-left:0;counter-increment:none" class="no-counter"><h3 style="color:var(--accent)">${esc(s)}</h3></li>`;
     n++;
-    return `<li data-step="${i}" class="${detailState.stepsDone.has(i) ? 'done' : ''}">${stepHTML(s, r.title)}</li>`;
+    return `<li data-step="${i}" class="${detailState.stepsDone.has(i) ? 'done' : ''}">${stepHTML(s, i + 1)}</li>`;
   }).join('');
 
   el.innerHTML = `
     <div class="page-head no-print">
       ${backButton('#/', '← Ricette')}
       <span class="grow"></span>
-      <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>👨‍🍳 Cucina</button>
+      <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>👨‍🍳 Inizia a cucinare</button>
       <a class="btn" href="#/edit/${r.id}">✏️ Modifica</a>
       <button class="btn icon" data-act="more" aria-label="Altre azioni">⋯</button>
     </div>
     <div class="detail-hero">
-      <div class="photo">${esc(recipeEmoji(r))}${imgTag(r.image, r.title)}
+      <div class="photo ${r.image ? '' : 'no-photo'}">${esc(recipeEmoji(r))}${imgTag(r.image, r.title)}
         ${r.image ? '' : '<label class="photo-add no-print">📷 Aggiungi una foto<input type="file" accept="image/*" id="photo-in" hidden></label>'}</div>
       <div>
         <h1>${esc(r.title || 'Senza titolo')}</h1>
         <div class="row no-print">
-          <span class="stars" id="stars">${[1, 2, 3, 4, 5].map((v) => `<button data-star="${v}" class="${v <= (r.rating || 0) ? 'on' : ''}" aria-label="${v} stelle">★</button>`).join('')}</span>
+          <span class="stars" id="stars">${[1, 2, 3, 4, 5].map((v) => `<button data-star="${v}" class="${v <= (r.rating || 0) ? 'on' : ''}" aria-label="${v === 1 ? '1 stella' : `${v} stelle`}" aria-pressed="${v === (r.rating || 0)}">${v <= (r.rating || 0) ? '★' : '☆'}</button>`).join('')}</span>
           <button class="btn sm ${r.favorite ? 'on' : ''}" data-act="fav">${r.favorite ? '♥ Preferita' : '♡ Preferita'}</button>
         </div>
         ${r.description ? `<p>${esc(r.description)}</p>` : ''}
@@ -250,7 +262,7 @@ export function recipeView(el, id) {
           <div class="servings no-print"><button data-sv="-1" aria-label="Meno porzioni">−</button><span>${detailState.servings} ${detailState.servings === 1 ? 'porzione' : 'porzioni'}</span><button data-sv="1" aria-label="Più porzioni">＋</button></div>
         </div>
         <ul class="ing-list">${ingHTML || '<li class="muted">Nessun ingrediente.</li>'}</ul>
-        <div class="row mt no-print"><button class="btn sm" data-act="shop">🛒 Aggiungi alla spesa</button></div>
+        <div class="row mt no-print ing-shop"><button class="btn sm" data-act="shop">🛒 Aggiungi alla spesa</button></div>
       </section>
       <section class="card">
         <h2>Preparazione</h2>
@@ -260,7 +272,7 @@ export function recipeView(el, id) {
     </div>
     <div class="cook-bar no-print">
       <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>👨‍🍳 Inizia a cucinare</button>
-      <button class="btn" data-act="shop">🛒 Alla spesa</button>
+      <button class="btn" data-act="shop">🛒 Aggiungi alla spesa</button>
     </div>`;
   hydrateImages(el);
   el.querySelector('#photo-in')?.addEventListener('change', async (e) => {
@@ -339,7 +351,7 @@ async function moreMenu(r, factor) {
       store.upsert('recipes', copy);
       location.hash = '#/edit/' + copy.id;
     } else if (act === 'del') {
-      if (await confirmDialog(`Eliminare “${r.title}”?`, 'Elimina', true)) { store.remove('recipes', r.id); toast('Ricetta eliminata'); location.hash = '#/'; }
+      deleteRecipe(r);
     } else if (act === 'event') {
       const { eventAddDialog } = await import('./events.js');
       eventAddDialog(r);
@@ -390,7 +402,7 @@ export function editView(el, id) {
     </div>
     ${fromImport ? `<div class="card mb" style="background:var(--ok-soft);border-color:transparent">✨ Ricetta importata: controlla i campi e premi <b>Salva</b>.${r._partial ? ' <br><b>Attenzione:</b> la pagina non conteneva dati strutturati, il riconoscimento potrebbe essere impreciso.' : ''}</div>` : ''}
     ${dup ? `<div class="card mb" style="background:var(--warn-soft);border-color:transparent">⚠️ Hai già una ricetta importata dallo stesso link: <a href="#/r/${dup.id}">${esc(dup.title)}</a></div>` : ''}
-    <form id="form" class="stack" autocomplete="off">
+    <form id="form" class="stack" autocomplete="off" novalidate>
       <div class="card stack">
         <label class="field"><span>Titolo *</span><input type="text" name="title" required value="${esc(r.title)}" placeholder="Es. Spaghetti alla carbonara"></label>
         <div class="title-dup" id="title-dup" role="alert" hidden></div>
@@ -514,7 +526,7 @@ export function editView(el, id) {
   const save = () => {
     const f = new FormData(form);
     const title = String(f.get('title') || '').trim();
-    if (!title) { toast('Il titolo è obbligatorio'); form.title.focus(); return; }
+    if (!title) { fieldError(form.title, 'Dai un nome alla ricetta per salvarla.'); return; }
     const out = {
       ...r,
       title,
@@ -540,7 +552,7 @@ export function editView(el, id) {
   el.querySelector('[data-act=save]').onclick = save;
   el.querySelector('[data-act=nophoto]')?.addEventListener('click', (e) => { image = ''; form.image.value = ''; el.querySelector('#photo-prev').innerHTML = ''; e.currentTarget.remove(); el.querySelector('#photo-info').textContent = ''; });
   el.querySelector('[data-act=del]')?.addEventListener('click', async () => {
-    if (await confirmDialog(`Eliminare “${r.title}”?`, 'Elimina', true)) { store.remove('recipes', r.id); location.hash = '#/'; }
+    deleteRecipe(r);
   });
 }
 
@@ -567,17 +579,19 @@ export function importView(el, params = {}) {
 
   el.innerHTML = `
     <div class="page-head">${backButton('#/', '← Ricette')}<h1>${getBack()?.dish ? 'Ricetta per il menu' : 'Aggiungi ricetta'}</h1></div>
-    <div class="tabs" role="tablist">
-      <button data-tab="paste" class="${importState.tab === 'paste' ? 'on' : ''}">📋 Incolla testo</button>
-      <button data-tab="url" class="${importState.tab === 'url' ? 'on' : ''}">🔗 Da un link</button>
-      <button data-tab="web" class="${importState.tab === 'web' ? 'on' : ''}">🔎 Cerca sul web</button>
-      <button data-tab="manual">✍️ Scrivi a mano</button>
+    <div class="import-top">
+      <div class="tabs" role="tablist" aria-label="Come aggiungere la ricetta">
+        ${[['paste', '📋 Incolla testo'], ['url', '🔗 Da un link'], ['web', '🔎 Cerca sul web']].map(([k, l]) =>
+          `<button role="tab" id="tab-${k}" aria-controls="tab" data-tab="${k}" aria-selected="${importState.tab === k}" class="${importState.tab === k ? 'on' : ''}">${l}</button>`).join('')}
+      </div>
+      <a class="btn" href="#/new" data-manual>✍️ Scrivi a mano</a>
     </div>
-    <div id="tab"></div>`;
+    <div id="tab" role="tabpanel" aria-labelledby="tab-${importState.tab}"></div>`;
   let tabEl = el.querySelector('#tab');
 
   const drawTab = () => {
-    el.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === importState.tab));
+    el.querySelectorAll('[data-tab]').forEach((b) => { const on = b.dataset.tab === importState.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    tabEl.setAttribute('aria-labelledby', `tab-${importState.tab}`);
     if (importState.tab === 'web') {
       const fresh = tabEl.cloneNode(false); tabEl.replaceWith(fresh); tabEl = fresh;
       webSearchPanel(tabEl, importState.web, {
@@ -588,8 +602,8 @@ export function importView(el, params = {}) {
     if (importState.tab === 'paste') {
       tabEl.innerHTML = `
         <div class="card stack">
-          <p class="muted" style="margin:0">Copia la ricetta da un sito, un messaggio o un documento e incollala qui: titolo, ingredienti e passaggi vengono riconosciuti in automatico.</p>
-          <textarea id="paste" rows="14" placeholder="Spaghetti alla carbonara&#10;&#10;Ingredienti per 4 persone&#10;320 g di spaghetti&#10;150 g di guanciale&#10;…&#10;&#10;Preparazione&#10;Tagliate il guanciale a listarelle…">${esc(importState.text)}</textarea>
+          <p class="muted" style="margin:0">Copia la ricetta da un sito, un messaggio o un documento e incollala qui sotto: titolo, ingredienti e passaggi vengono riconosciuti in automatico. Funziona meglio se il testo ha il titolo in cima e le sezioni “Ingredienti” e “Preparazione”.</p>
+          <textarea id="paste" rows="14" placeholder="Incolla qui la ricetta" aria-label="Testo della ricetta">${esc(importState.text)}</textarea>
           <div class="row">
             <button class="btn primary" data-act="parse">✨ Riconosci ricetta</button>
             ${navigator.clipboard?.readText ? '<button class="btn" data-act="clip">📋 Incolla dagli appunti</button>' : ''}
@@ -598,7 +612,7 @@ export function importView(el, params = {}) {
       const ta = tabEl.querySelector('#paste');
       ta.addEventListener('input', () => { importState.text = ta.value; });
       tabEl.querySelector('[data-act=parse]').onclick = () => {
-        if (!ta.value.trim()) { toast('Incolla prima il testo della ricetta'); return; }
+        if (!ta.value.trim()) { fieldError(ta, 'Il riquadro è vuoto: incolla il testo della ricetta, oppure usa “Incolla dagli appunti”.'); return; }
         const urlOnly = ta.value.trim().match(/^https?:\/\/\S+$/);
         if (urlOnly) { importState.tab = 'url'; importState.url = urlOnly[0]; drawTab(); tabEl.querySelector('[data-act=fetch]').click(); return; }
         draft = parseRecipeText(ta.value);
@@ -627,7 +641,7 @@ export function importView(el, params = {}) {
       const status = tabEl.querySelector('#status');
       const go = async () => {
         const url = cleanRecipeUrl(inp.value);
-        if (!/^https?:\/\/[^/]+\.[^/]+/.test(url)) { toast('Inserisci un link valido (https://…)'); return; }
+        if (!/^https?:\/\/[^/]+\.[^/]+/.test(url)) { fieldError(inp, url ? 'Questo non sembra un link: deve iniziare con https:// (es. https://www.giallozafferano.it/…).' : 'Incolla il link della pagina con la ricetta.', inp.closest('.add-row')); return; }
         inp.value = url;
         importState.url = url;
         const btn = tabEl.querySelector('[data-act=fetch]');
@@ -663,9 +677,9 @@ export function importView(el, params = {}) {
   el.querySelector('.tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');
     if (!b) return;
-    if (b.dataset.tab === 'manual') { draft = null; location.hash = '#/new'; return; }
     importState.tab = b.dataset.tab;
     drawTab();
   });
+  el.querySelector('[data-manual]').addEventListener('click', () => { draft = null; });
   drawTab();
 }

@@ -155,7 +155,7 @@ export function eventsView(el) {
 
   el.innerHTML = `
     ${switchTabs('events')}
-    <div class="page-head"><h1>Eventi</h1><a class="btn primary" href="#/events/new">＋ Nuovo evento</a></div>
+    <div class="page-head"><h1>Eventi</h1>${upcoming.length ? '<a class="btn primary" href="#/events/new">＋ Nuovo evento</a>' : ''}</div>
     ${upcoming.length ? `<h2 class="ev-section">In programma</h2><div class="ev-list">${hero(upcoming[0])}${upcoming.slice(1).map(card).join('')}</div>`
       : `<div class="empty"><span class="big">🎉</span><b>Nessun evento in programma</b><br>Un brunch, una cena con amici, un compleanno: crea il menu, calcola la spesa per tutti gli ospiti e condividilo.<div class="mt"><a class="btn primary" href="#/events/new">＋ Crea il primo evento</a></div></div>`}
     ${past.length ? `<h2 class="ev-section">Passati</h2><div class="ev-list">${past.map((ev) => `
@@ -846,7 +846,7 @@ export function eventMenuView(el, id) {
 /** Finestra "aggiungi questa ricetta a un evento". */
 export function eventAddDialog(r) {
   const events = store.list('events').filter((e) => !isPast(e)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
-  if (!events.length) { toast('Nessun evento in programma: creane uno dalla sezione Menu → Eventi', 4000); return; }
+  if (!events.length) { toast('Nessun evento in programma: creane uno nella sezione Eventi', 4000); return; }
   const m = openModal(`
     <header><h2>Aggiungi a un evento</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
     <div class="mbody stack">

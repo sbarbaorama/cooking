@@ -40,13 +40,19 @@ async function gh(url, opts = {}) {
   return res;
 }
 
+export const NET_ERROR = 'Impossibile raggiungere GitHub: controlla la connessione. I dati restano su questo dispositivo.';
+
 async function explain(res) {
   let msg = '';
   try { msg = (await res.json()).message || ''; } catch {}
-  if (res.status === 401) return 'Token non valido o scaduto (401).';
-  if (res.status === 403) return `Accesso negato (403): controlla i permessi del token. ${msg}`;
-  if (res.status === 404) return 'Repository non trovato (404): controlla proprietario, nome e che il token abbia accesso.';
-  return `Errore GitHub ${res.status}: ${msg}`;
+  if (res.status === 401) return 'GitHub non accetta più il token: probabilmente è scaduto. Creane uno nuovo e incollalo in Altro → Sincronizzazione.';
+  if (res.status === 403) {
+    if (/rate limit/i.test(msg)) return 'GitHub ha ricevuto troppe richieste. Riprova tra qualche minuto.';
+    return 'Il token non ha il permesso di scrivere nel repository. Controlla i permessi del token in Altro → Sincronizzazione.';
+  }
+  if (res.status === 404) return 'Repository non trovato. Controlla utente e nome del repository in Altro → Sincronizzazione.';
+  if (res.status >= 500) return 'GitHub non risponde in questo momento. I dati restano su questo dispositivo: riprova più tardi.';
+  return `GitHub ha rifiutato la sincronizzazione (errore ${res.status}). Riprova più tardi.`;
 }
 
 /** Legge il file remoto. Restituisce { data, sha } oppure { data: null } se non esiste ancora. */
@@ -71,7 +77,7 @@ async function readRemote() {
     text = await raw.text();
   }
   let data;
-  try { data = JSON.parse(text); } catch { throw new Error('Il file su GitHub non è un JSON valido.'); }
+  try { data = JSON.parse(text); } catch { throw new Error('Il file dei dati su GitHub è danneggiato e non si può leggere. I dati di questo dispositivo non sono stati toccati.'); }
   return { data, sha: j.sha };
 }
 
@@ -119,7 +125,7 @@ export function sync() {
 }
 
 async function doSync() {
-  if (!isConfigured()) throw new Error('Configura prima GitHub nelle impostazioni.');
+  if (!isConfigured()) throw new Error('Per sincronizzare collega prima GitHub in Altro → Sincronizzazione.');
   if (!navigator.onLine) throw new Error('Sei offline: la sincronizzazione avverrà appena torni online.');
   state.syncing = true;
   emit('sync');
@@ -143,8 +149,10 @@ async function doSync() {
       await saveMeta();
       return { pushed: needsPush, pulled: !!remote.data };
     }
-    throw new Error('Troppi conflitti di scrittura, riprova tra poco.');
-  } catch (e) {
+    throw new Error('Un altro dispositivo sta sincronizzando proprio adesso. Riprova tra qualche secondo.');
+  } catch (err) {
+    // fetch fallisce con TypeError quando la rete o GitHub non sono raggiungibili
+    const e = err instanceof TypeError ? new Error(NET_ERROR) : err;
     state.meta.lastError = e.message || String(e);
     await saveMeta();
     throw e;

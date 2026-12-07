@@ -76,6 +76,30 @@ export function toast(msg, ms = 2600, action = null) {
   toastTimer = setTimeout(() => el.classList.remove('show'), action ? Math.max(ms, 5000) : ms);
 }
 
+/** Mostra un errore sotto un campo (dopo `after`, di default il campo stesso) e lo annuncia; sparisce quando l'utente corregge. */
+export function fieldError(input, msg, after = input) {
+  const id = (input.id || input.name || 'campo') + '-err';
+  let err = document.getElementById(id);
+  if (!err) {
+    err = document.createElement('span');
+    err.id = id;
+    err.className = 'field-error';
+    err.setAttribute('role', 'alert');
+    after.insertAdjacentElement('afterend', err);
+  }
+  err.textContent = msg;
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', id);
+  input.focus();
+  input.addEventListener('input', () => { err.remove(); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); }, { once: true });
+}
+
+// Un avviso con azione (es. "Annulla") riguarda la schermata da cui è partito: chiudilo quando si cambia schermata
+window.addEventListener('hashchange', () => {
+  const el = document.getElementById('toast');
+  if (el?.classList.contains('has-action')) { clearTimeout(toastTimer); el.classList.remove('show'); }
+});
+
 /** Ridisegna la schermata corrente (usato dopo un "Annulla"). */
 export function refreshView() {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -122,14 +146,45 @@ export function recipeEmoji(r) {
 }
 
 /** Mostra una finestra di conferma; restituisce una Promise<boolean>. */
+/**
+ * Accessibilità di una finestra: focus iniziale, Tab che resta dentro, Esc per chiudere,
+ * e focus restituito a chi l'ha aperta. Restituisce la funzione che smonta tutto.
+ */
+export function dialogFocus(modal, { initial, onEscape } = {}) {
+  const opener = document.activeElement;
+  const focusables = () => [...modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter((x) => x.offsetParent !== null);
+  const onKey = (e) => {
+    if (!modal.isConnected) return;
+    if (e.key === 'Escape') { e.preventDefault(); onEscape?.(); return; }
+    if (e.key !== 'Tab') return;
+    const f = focusables();
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { f[f.length - 1].focus(); e.preventDefault(); }
+    else if (!e.shiftKey && (document.activeElement === f[f.length - 1] || !modal.contains(document.activeElement))) { f[0].focus(); e.preventDefault(); }
+  };
+  document.addEventListener('keydown', onKey);
+  const first = (typeof initial === 'string' ? modal.querySelector(initial) : initial)
+    || modal.querySelector('input:not([type=hidden]), textarea, select')
+    || focusables().find((x) => !x.matches('[data-close]')) || modal;
+  if (first === modal) modal.setAttribute('tabindex', '-1');
+  setTimeout(() => first.focus({ preventScroll: first === modal }), 30);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    if (opener && opener.isConnected) opener.focus?.({ preventScroll: true });
+  };
+}
+
 export function confirmDialog(text, okLabel = 'Conferma', danger = false) {
   return new Promise((resolve) => {
     const root = document.getElementById('modal-root');
-    root.innerHTML = `<div class="modal-back"><div class="modal" role="dialog" aria-modal="true">
-      <div class="mbody" style="padding-top:20px">${esc(text)}</div>
+    root.innerHTML = `<div class="modal-back"><div class="modal" role="alertdialog" aria-modal="true" aria-describedby="confirm-text">
+      <div class="mbody" id="confirm-text" style="padding-top:20px">${esc(text)}</div>
       <footer><button class="btn" data-r="0">Annulla</button><button class="btn ${danger ? 'danger' : 'primary'}" data-r="1">${esc(okLabel)}</button></footer>
     </div></div>`;
-    const done = (v) => { root.innerHTML = ''; resolve(v); };
+    // Il focus parte dall'azione sicura (Annulla); Esc equivale ad Annulla
+    const release = dialogFocus(root.querySelector('.modal'), { initial: '[data-r="0"]', onEscape: () => done(false) });
+    const done = (v) => { release(); root.innerHTML = ''; resolve(v); };
     root.querySelector('.modal-back').addEventListener('click', (e) => {
       if (e.target.classList.contains('modal-back')) return done(false);
       const b = e.target.closest('[data-r]');

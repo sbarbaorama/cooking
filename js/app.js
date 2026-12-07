@@ -1,6 +1,6 @@
 // Avvio dell'app, navigazione e sincronizzazione automatica
 import * as store from './store.js';
-import { sync, isConfigured } from './github.js';
+import { sync, isConfigured, NET_ERROR } from './github.js';
 import { recipesView, recipeView, editView, importView } from './views.js';
 import { pantryView, shoppingView, planView, settingsView } from './views-home.js';
 import { debounce, toast } from './utils.js';
@@ -20,7 +20,7 @@ function parseHash() {
   return { parts: path.split('/').filter(Boolean).map(decodeURIComponent), params };
 }
 
-const NAV_OF = { '': 'recipes', r: 'recipes', edit: 'recipes', new: 'recipes', import: 'recipes', pantry: 'pantry', shopping: 'shopping', plan: 'plan', events: 'plan', ev: 'plan', settings: 'settings' };
+const NAV_OF = { '': 'recipes', r: 'recipes', edit: 'recipes', new: 'recipes', import: 'recipes', pantry: 'pantry', shopping: 'shopping', plan: 'plan', events: 'events', ev: 'events', settings: 'settings' };
 
 function route({ keepScroll = false } = {}) {
   const { parts, params } = parseHash();
@@ -32,7 +32,14 @@ function route({ keepScroll = false } = {}) {
   if (!keepScroll) document.getElementById('modal-root').innerHTML = '';
   // Il "torna all'evento" vale solo finché si resta tra evento e ricette
   if (!['r', 'edit', 'new', 'import', 'ev'].includes(p0)) setBack(null);
-  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (NAV_OF[p0] || 'recipes')));
+  let target = NAV_OF[p0] || 'recipes';
+  // Sul telefono Eventi non ha una voce propria: sta dentro "Menu ed eventi"
+  if (target === 'events' && !document.querySelector('[data-nav=events]')?.offsetParent) target = 'plan';
+  document.querySelectorAll('[data-nav]').forEach((a) => {
+    const on = a.dataset.nav === target;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   try {
     switch (p0) {
       case '': recipesView(el); break;
@@ -58,13 +65,19 @@ function route({ keepScroll = false } = {}) {
   }
   const title = { '': 'Ricette', r: 'Ricetta', edit: 'Modifica', new: 'Nuova ricetta', import: 'Aggiungi ricetta', pantry: 'Dispensa', shopping: 'Spesa', plan: 'Menu', events: 'Eventi', ev: 'Evento', settings: 'Altro' }[p0];
   document.title = title ? `${title} · Ricettario` : 'Ricettario';
+  updateSyncUI();
   if (keepScroll && key === currentKey) window.scrollTo(0, y);
   else window.scrollTo(0, 0);
   currentKey = key;
 }
 
 /** Ridisegna la schermata dopo una sincronizzazione, ma non mentre si sta scrivendo. */
+let lastTouch = 0;
+document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, true);
+
 function softRerender() {
+  // Non ridisegnare sotto il dito: se si è appena toccato lo schermo, riprova tra poco
+  if (Date.now() - lastTouch < 2500) { clearTimeout(softRerender.t); softRerender.t = setTimeout(softRerender, 2500); return; }
   const { parts } = parseHash();
   if (['edit', 'new', 'import'].includes(parts[0]) || (parts[0] === 'events' && parts[1] === 'new')) return;
   const a = document.activeElement;
@@ -87,6 +100,9 @@ function updateSyncUI() {
   }
   dot.className = 'sync-dot ' + cls;
   label.textContent = txt;
+  // Copie dello stato dentro le schermate (es. intestazione della Spesa, visibile anche sul telefono)
+  document.querySelectorAll('[data-sync-dot]').forEach((d) => { d.className = 'sync-dot ' + cls; });
+  document.querySelectorAll('[data-sync-label]').forEach((l) => { l.textContent = txt; });
   document.getElementById('sync-btn').title = m.lastError || 'Sincronizza con GitHub';
 }
 
@@ -95,9 +111,18 @@ function updateBadge() {
   const b = document.getElementById('shop-badge');
   b.hidden = !n;
   b.textContent = n;
+  b.setAttribute('aria-hidden', 'true');
+  // Lo screen reader legge "Spesa, 4 da comprare" invece di "Spesa4"
+  b.closest('a')?.setAttribute('aria-label', n ? `Spesa, ${n} da comprare` : 'Spesa');
 }
 
 let lastErrShown = '';
+/** Errore di sincronizzazione in parole semplici, con l'azione per rimediare. */
+function showSyncError(e) {
+  const msg = e instanceof TypeError ? NET_ERROR : e.message;
+  const fixable = /Altro → Sincronizzazione/.test(msg);
+  toast(msg, 7000, fixable ? { label: 'Apri impostazioni', fn: () => { location.hash = '#/settings?focus=gh'; } } : null);
+}
 async function autoSync({ quiet = true } = {}) {
   if (!isConfigured() || !store.state.settings.autoSync || !navigator.onLine) return;
   try {
@@ -105,14 +130,14 @@ async function autoSync({ quiet = true } = {}) {
     lastErrShown = '';
   } catch (e) {
     console.warn('Sincronizzazione non riuscita:', e);
-    if (!quiet || e.message !== lastErrShown) { toast('Sincronizzazione: ' + e.message, 5000); lastErrShown = e.message; }
+    if (!quiet || e.message !== lastErrShown) { showSyncError(e); lastErrShown = e.message; }
   }
 }
 const autoSyncSoon = debounce(() => autoSync(), 2500);
 
 document.getElementById('sync-btn').addEventListener('click', async () => {
   if (!isConfigured()) { location.hash = '#/settings'; return; }
-  try { await sync(); toast('Sincronizzato ✓'); } catch (e) { toast(e.message, 5000); }
+  try { await sync(); toast('Sincronizzato ✓'); } catch (e) { showSyncError(e); }
 });
 
 // ===== Condivisione da Android (share target) =====

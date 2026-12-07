@@ -1,7 +1,7 @@
 // Componenti condivisi: immagini, finestre, lista della spesa, timer, modalità cucina
 import * as store from './store.js';
 import * as db from './db.js';
-import { esc, uid, fmtQty, toast, recipeEmoji, now } from './utils.js';
+import { esc, uid, fmtQty, toast, recipeEmoji, now, dialogFocus } from './utils.js';
 import { parseIngredient, formatIngredient, findTimes, isGroupHeader } from './parser.js';
 import { tokens, ingredientName, prepareHave, findHave, aisleOf } from './match.js';
 import { isConfigured, downloadDataUrl } from './github.js';
@@ -55,9 +55,11 @@ export function openModal(html, { onClose } = {}) {
   const root = document.getElementById('modal-root');
   root.innerHTML = `<div class="modal-back"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`;
   const back = root.firstElementChild;
-  const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); onClose && onClose(); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); };
-  document.addEventListener('keydown', onKey);
+  const title = back.querySelector('h2');
+  if (title) { title.id = 'modal-title'; back.firstElementChild.setAttribute('aria-labelledby', 'modal-title'); }
+  let release = null;
+  const close = () => { if (!release) return; release(); release = null; root.innerHTML = ''; onClose && onClose(); };
+  release = dialogFocus(back.firstElementChild, { onEscape: close });
   back.addEventListener('click', (e) => { if (e.target === back || e.target.closest('[data-close]')) close(); });
   return { el: back.firstElementChild, close };
 }
@@ -70,7 +72,7 @@ export function pickRecipe(title = 'Scegli una ricetta', { allowFree = true } = 
     const m = openModal(`
       <header><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
       <div class="mbody">
-        <div class="search"><input type="search" id="pick-q" placeholder="Cerca ricetta${allowFree ? ' o scrivi un piatto' : ''}…" autocomplete="off"></div>
+        <div class="search"><input type="search" id="pick-q" placeholder="Cerca ricetta${allowFree ? ' o scrivi un piatto' : ''}…" aria-label="Cerca ricetta${allowFree ? ' o scrivi un piatto' : ''}" autocomplete="off"></div>
         <ul class="pick-list" id="pick-list"></ul>
       </div>
       <footer><button class="btn" data-act="random">🎲 A caso</button><span class="grow"></span><button class="btn" data-close>Annulla</button></footer>`,
@@ -212,10 +214,10 @@ function drawTimers() {
   const el = document.getElementById('timers');
   el.innerHTML = timers.map((t) => {
     const left = (t.end - now()) / 1000;
-    return `<div class="timer ${t.ringing ? 'ring' : ''}" data-id="${t.id}">
-      <span>⏱ ${esc(t.label)} · ${t.ringing ? 'Pronto!' : fmtClock(left)}</span>
-      ${t.ringing ? '' : '<button data-t="add" title="+1 minuto">+1</button>'}
-      <button data-t="x" title="${t.ringing ? 'Ferma' : 'Annulla'}">✕</button></div>`;
+    return `<div class="timer ${t.ringing ? 'ring' : ''}" data-id="${t.id}" role="timer">
+      <div class="timer-txt"><b class="timer-time">${t.ringing ? 'Tempo scaduto' : fmtClock(left)}</b><span class="timer-lab">${esc(t.label)}</span></div>
+      ${t.ringing ? '' : '<button data-t="add" aria-label="Aggiungi un minuto">+1′</button>'}
+      <button data-t="x" aria-label="${t.ringing ? 'Ferma la suoneria' : 'Annulla il timer'}">${t.ringing ? 'Ferma' : '✕'}</button></div>`;
   }).join('');
 }
 
@@ -240,7 +242,6 @@ export function startTimer(seconds, label) {
   timers.push({ id: uid(), label, end: now() + seconds * 1000, ringing: false });
   if (!tick) tick = setInterval(loop, 500);
   loop();
-  toast(`Timer avviato: ${fmtClock(seconds)}`);
 }
 
 document.addEventListener('click', (e) => {
@@ -254,14 +255,24 @@ document.addEventListener('click', (e) => {
   loop();
 });
 
+/** Etichetta del timer: il passaggio e l'inizio della frase che contiene la durata ("Passo 2 · Cuoci gli spaghetti"). */
+const STOP = /^(a|al|allo|alla|ai|agli|alle|in|nel|nella|il|lo|la|i|gli|le|l|di|del|della|da|dal|per|con|e|ed|un|uno|una|poi|quindi)$/i;
+function timerLabel(text, index, stepNo) {
+  const sentence = text.slice(0, index).split(/[.;!?]\s+/).pop();
+  const words = sentence.replace(/[(),:]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 4);
+  while (words.length && STOP.test(words[words.length - 1].replace(/[’']$/, ''))) words.pop();
+  const head = stepNo ? `Passo ${stepNo}` : 'Timer';
+  return words.length ? `${head} · ${words.join(' ')}` : head;
+}
+
 /** Testo di un passaggio con le durate trasformate in pulsanti timer. */
-export function stepHTML(text, label) {
+export function stepHTML(text, stepNo) {
   const times = findTimes(text);
   if (!times.length) return esc(text);
   let out = '', pos = 0;
   for (const t of times) {
     out += esc(text.slice(pos, t.index));
-    out += `<button class="timer-link" data-timer="${t.seconds}" data-label="${esc(label)}" title="Avvia timer">⏱ ${esc(t.text)}</button>`;
+    out += `<button class="timer-link" data-timer="${t.seconds}" data-label="${esc(timerLabel(text, t.index, stepNo))}" aria-label="Avvia un timer di ${esc(t.text)}">⏱ ${esc(t.text)}</button>`;
     pos = t.index + t.length;
   }
   return out + esc(text.slice(pos));
@@ -283,62 +294,137 @@ async function keepAwake(on) {
   } catch {}
 }
 
+const COOK_KEY = 'cook-step';
+const COOK_HINT = 'cook-hint-seen';
+
 export function cookMode(r, factor = 1) {
   const steps = r.steps.filter((s) => s.trim());
-  let i = 0, showIngs = false;
+  // Riprende dal passaggio a cui eri rimasto (stessa ricetta, nelle ultime 6 ore)
+  let i = 0;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(COOK_KEY) || localStorage.getItem(COOK_KEY) || 'null');
+    if (saved && saved.id === r.id && Date.now() - saved.at < 6 * 3600e3 && saved.i < steps.length) i = saved.i;
+  } catch {}
+  const resumed = i > 0;
+  let moved = false;
+  let showIngs = false;
+  const ticked = new Set();
+  const opener = document.activeElement;
   const el = document.createElement('div');
   el.className = 'cook';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', `Modalità cucina: ${r.title}`);
   document.body.appendChild(el);
   keepAwake(true);
   const onVis = () => { if (document.visibilityState === 'visible' && el.isConnected) keepAwake(true); };
   document.addEventListener('visibilitychange', onVis);
 
+  // Il tasto Indietro del telefono chiude la modalità cucina invece di uscire dalla ricetta
+  history.pushState({ cook: r.id }, '', location.href);
+  let ownEntry = true;
+  const onPop = () => { ownEntry = false; close(); };
+  window.addEventListener('popstate', onPop);
+
   const ings = r.ingredients.map(parseIngredient);
-  const draw = () => {
+  const ingToks = ings.map((p) => (p.header ? [] : tokens(ingredientName(p))));
+  const stepIngs = (text) => {
+    const st = tokens(text);
+    return ings.map((p, k) => k).filter((k) => ingToks[k].length && ingToks[k].some((t) => st.includes(t)));
+  };
+  const save = () => {
+    const v = JSON.stringify({ id: r.id, i, at: Date.now() });
+    try { sessionStorage.setItem(COOK_KEY, v); localStorage.setItem(COOK_KEY, v); } catch {}
+  };
+  const ingList = (idx, cls) => `<ul class="${cls}">${idx.map((k) => ings[k].header
+    ? `<li class="h">${esc(ings[k].name)}</li>`
+    : `<li><label><input type="checkbox" data-ing="${k}" ${ticked.has(k) ? 'checked' : ''}><span>${esc(formatIngredient(ings[k], factor))}</span></label></li>`).join('')}</ul>`;
+  const allIdx = ings.map((p, k) => k);
+
+  const draw = (focusNext = false) => {
     const last = i >= steps.length;
+    const header = !last && isGroupHeader(steps[i]);
+    const here = !last && !header ? stepIngs(steps[i]) : [];
+    const hint = !localStorage.getItem(COOK_HINT);
+    const pct = steps.length ? Math.min(100, (Math.min(i + 1, steps.length) / steps.length) * 100) : 100;
     el.innerHTML = `
       <div class="cook-top">
-        <button class="btn icon" data-c="close" aria-label="Chiudi">✕</button>
+        <button class="btn icon" data-c="close" aria-label="Chiudi la modalità cucina">✕</button>
         <div class="t">${esc(r.title)}</div>
-        <button class="btn ${showIngs ? 'on' : ''}" data-c="ings">🧾 Ingredienti</button>
+        <button class="btn cook-ings-btn ${showIngs ? 'on' : ''}" data-c="ings" aria-expanded="${showIngs}">🧾 Ingredienti</button>
       </div>
-      <div class="cook-progress"><div style="width:${steps.length ? Math.min(100, (i / steps.length) * 100) : 100}%"></div></div>
-      <div class="cook-body">
-        ${showIngs ? `<div class="cook-ings">${ings.map((p) => p.header ? `<div><b>${esc(p.name)}</b></div>` : `<div>• ${esc(formatIngredient(p, factor))}</div>`).join('')}</div>`
-        : last ? `<div class="center"><div style="font-size:4rem">🎉</div><h1>Buon appetito!</h1>
-            <p class="muted">Vuoi segnare la ricetta come cucinata?</p>
-            <div class="row" style="justify-content:center"><button class="btn primary" data-c="cooked">✓ Sì, l'ho cucinata</button><button class="btn" data-c="close">Chiudi</button></div></div>`
-        : isGroupHeader(steps[i]) ? `<div class="cook-step-n">Sezione</div><div class="cook-step"><b>${esc(steps[i])}</b></div>`
-        : `<div class="cook-step-n">Passaggio ${i + 1} di ${steps.length}</div><div class="cook-step">${stepHTML(steps[i], r.title)}</div>`}
+      <div class="cook-progress" role="progressbar" aria-label="Avanzamento" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${Math.min(i + 1, steps.length)}"><div style="width:${pct}%"></div></div>
+      <div class="cook-main ${showIngs ? 'with-ings' : ''}">
+        <div class="cook-body" aria-live="polite">
+          ${last ? `<div class="center"><div style="font-size:4rem">🎉</div><h1>Buon appetito!</h1>
+              <p class="muted">Vuoi segnare la ricetta come cucinata?</p>
+              <div class="row" style="justify-content:center"><button class="btn primary" data-c="cooked">✓ Sì, l'ho cucinata</button><button class="btn" data-c="close">Chiudi</button></div></div>`
+          : header ? `<div class="cook-step-n">Sezione</div><div class="cook-step"><b>${esc(steps[i])}</b></div>`
+          : `<div class="cook-step-n">Passaggio ${i + 1} di ${steps.length}</div>${resumed && !moved ? `<p class="cook-resume small">Ripreso da dove eri rimasto. <button class="linkbtn" data-c="restart">Ricomincia dall’inizio</button></p>` : ''}<div class="cook-step">${stepHTML(steps[i], i + 1)}</div>
+             ${here.length ? `<div class="cook-here"><div class="cook-here-t">In questo passaggio</div>${ingList(here, 'cook-here-list')}</div>` : ''}`}
+          ${hint && !last ? `<p class="cook-hint small muted">Scorri a sinistra o a destra, oppure usa le frecce ← → della tastiera, per cambiare passaggio.</p>` : ''}
+        </div>
+        <aside class="cook-ings" aria-label="Tutti gli ingredienti"><div class="cook-here-t">Tutti gli ingredienti${factor !== 1 ? ' (dosi ricalcolate)' : ''}</div>${ingList(allIdx, 'cook-all-list')}</aside>
       </div>
       <div class="cook-nav">
         <button class="btn" data-c="prev" ${i === 0 ? 'disabled' : ''}>← Indietro</button>
         ${last ? '' : `<button class="btn primary" data-c="next">${i === steps.length - 1 ? 'Fine' : 'Avanti →'}</button>`}
       </div>`;
+    save();
+    if (focusNext) (el.querySelector('[data-c=next]') || el.querySelector('[data-c=cooked]') || el.querySelector('[data-c=close]'))?.focus();
+  };
+  const go = (d) => {
+    const n = i + d;
+    if (n < 0 || n > steps.length) return;
+    i = n; moved = true;
+    if (d > 0) localStorage.setItem(COOK_HINT, '1');
+    draw(true);
   };
   const close = () => {
+    if (!el.isConnected) return;
     el.remove();
     keepAwake(false);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVis);
-    window.removeEventListener('hashchange', close);
+    window.removeEventListener('hashchange', onHash);
+    window.removeEventListener('popstate', onPop);
+    if (ownEntry) { ownEntry = false; history.back(); }
+    opener?.focus?.();
   };
-  window.addEventListener('hashchange', close);
+  // Cambio di schermata: la voce di cronologia della modalità cucina resta, non tornare indietro
+  const onHash = () => { ownEntry = false; close(); };
+  window.addEventListener('hashchange', onHash);
   const onKey = (e) => {
-    if (e.key === 'ArrowRight' || e.key === ' ') { if (i < steps.length) { i++; showIngs = false; draw(); } e.preventDefault(); }
-    else if (e.key === 'ArrowLeft') { if (i > 0) { i--; showIngs = false; draw(); } }
+    if (e.target.closest?.('input, textarea')) return;
+    if (e.key === 'ArrowRight' || (e.key === ' ' && !e.target.closest?.('button'))) { go(1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft') go(-1);
     else if (e.key === 'Escape') close();
+    else if (e.key === 'Tab') {
+      // Il focus resta dentro la modalità cucina
+      const f = [...el.querySelectorAll('button:not([disabled]), input')].filter((x) => x.offsetParent !== null);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { f[f.length - 1].focus(); e.preventDefault(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { f[0].focus(); e.preventDefault(); }
+    }
   };
   document.addEventListener('keydown', onKey);
+  el.addEventListener('change', (e) => {
+    const cb = e.target.closest('[data-ing]');
+    if (!cb) return;
+    const k = +cb.dataset.ing;
+    cb.checked ? ticked.add(k) : ticked.delete(k);
+    el.querySelectorAll(`[data-ing="${k}"]`).forEach((x) => { x.checked = cb.checked; });
+  });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-c]');
     if (!b) return;
     const c = b.dataset.c;
     if (c === 'close') close();
-    else if (c === 'ings') { showIngs = !showIngs; draw(); }
-    else if (c === 'next') { i++; showIngs = false; draw(); }
-    else if (c === 'prev') { i = Math.max(0, i - 1); showIngs = false; draw(); }
-    else if (c === 'cooked') { markCooked(r); close(); }
+    else if (c === 'ings') { showIngs = !showIngs; draw(); el.querySelector('[data-c=ings]').focus(); if (showIngs) el.querySelector('.cook-ings').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    else if (c === 'restart') { moved = true; i = 0; draw(true); }
+    else if (c === 'next') go(1);
+    else if (c === 'prev') go(-1);
+    else if (c === 'cooked') { markCooked(r); try { sessionStorage.removeItem(COOK_KEY); localStorage.removeItem(COOK_KEY); } catch {} close(); }
   });
   // Scorrimento orizzontale sul telefono
   let x0 = null;
@@ -348,12 +434,9 @@ export function cookMode(r, factor = 1) {
     const dx = e.changedTouches[0].clientX - x0;
     x0 = null;
     if (Math.abs(dx) < 70) return;
-    if (dx < 0 && i < steps.length) i++;
-    else if (dx > 0 && i > 0) i--;
-    showIngs = false;
-    draw();
+    go(dx < 0 ? 1 : -1);
   });
-  draw();
+  draw(true);
 }
 
 export function markCooked(r) {
