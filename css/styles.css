@@ -40,6 +40,7 @@
   --nav-muted: rgba(243, 234, 217, .74);
 
   --shadow: 0 1px 2px rgba(80, 50, 20, .05), 0 6px 22px -6px rgba(80, 50, 20, .12);
+  --shadow-hover: 0 14px 30px -12px rgba(80, 50, 20, .3);
   --shadow-lg: 0 18px 50px -12px rgba(30, 40, 60, .35);
   --radius: 20px;
   --radius-sm: 12px;
@@ -58,7 +59,7 @@
     --olive: #a5c278; --olive-soft: #222f1a; --lemon: #f0c84e; --lemon-soft: #372e14;
     --warn: #f0c84e; --danger: #f2827a; --danger-soft: #42201d; --on-accent: #1a0f0a; --glow: rgba(255, 255, 255, .04); --tile: rgba(255, 255, 255, .028);
     --nav-bg: #0b1218;
-    --shadow: 0 1px 2px rgba(0,0,0,.35), 0 6px 22px -6px rgba(0,0,0,.45);
+    --shadow: 0 1px 2px rgba(0,0,0,.35), 0 6px 22px -6px rgba(0,0,0,.45); --shadow-hover: 0 14px 30px -12px rgba(0,0,0,.6);
     color-scheme: dark;
   }
 }
@@ -70,7 +71,7 @@
   --olive: #a5c278; --olive-soft: #222f1a; --lemon: #f0c84e; --lemon-soft: #372e14;
   --warn: #f0c84e; --danger: #f2827a; --danger-soft: #42201d; --on-accent: #1a0f0a; --glow: rgba(255, 255, 255, .04); --tile: rgba(255, 255, 255, .028);
   --nav-bg: #0b1218;
-  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 6px 22px -6px rgba(0,0,0,.45);
+  --shadow: 0 1px 2px rgba(0,0,0,.35), 0 6px 22px -6px rgba(0,0,0,.45); --shadow-hover: 0 14px 30px -12px rgba(0,0,0,.6);
   color-scheme: dark;
 }
 
@@ -275,7 +276,7 @@ label.field > span { display: block; font-size: .76rem; font-weight: 700; color:
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
   text-decoration: none; color: inherit; display: flex; flex-direction: column; transition: transform .2s, box-shadow .2s;
 }
-.rcard:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -12px rgba(80, 50, 20, .3); }
+.rcard:hover { transform: translateY(-3px); box-shadow: var(--shadow-hover); }
 .rcard .thumb {
   aspect-ratio: 4/3; display: grid; place-items: center; font-size: 2.8rem; position: relative; overflow: hidden;
   background: radial-gradient(circle, transparent 0 9px, var(--tile) 10px 11.5px, transparent 12.5px) 0 0 / 30px 30px, radial-gradient(circle at 30% 30%, var(--glow), transparent 60%), linear-gradient(135deg, var(--lemon-soft), var(--accent-soft));

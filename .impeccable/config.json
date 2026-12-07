@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-07T16:29:16.007Z",
+        "reason": "Falso positivo della scansione statica: l'ombra marrone (#503214) è solo del tema chiaro; nel tema scuro --shadow e --shadow-hover sono nere. Le scansioni dal vivo non la segnalano."
+      }
+    ]
+  }
+}
