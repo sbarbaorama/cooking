@@ -712,6 +712,8 @@ button.prep-time:hover { color: var(--accent); }
 .prep-row .grow { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .prep-dur { display: block; }
 .prep-warn { color: var(--danger); display: block; }
+.prep-start { font-size: .82rem; margin: 2px 0 4px; color: var(--muted); text-decoration: none; }
+.prep-start:hover { color: var(--accent); }
 .prep-row a { color: var(--text); }
 .prep-row { align-items: center; }
 .prep-ctl { display: flex; gap: 4px; flex: none; }

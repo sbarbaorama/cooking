@@ -291,10 +291,13 @@ function prepPlan(ev) {
   const groups = [];
   for (let day = DAY_MIN; day <= 0; day++) {
     const list = items.filter((x) => x.day === day);
-    if (day < 0 || start == null) {
-      // In anticipo (o senza orario dell'evento): uno dopo l'altro, si attacca appena finito il lavoro attivo
-      let t = day < 0 ? AHEAD_START : 9 * 60;
+    const from = P.from?.[day] ?? null; // ora di inizio dei lavori scelta per quel giorno
+    let busyUntil = null;
+    if (from != null || day < 0 || start == null) {
+      // In avanti dall'ora di inizio: uno dopo l'altro, si attacca appena finito il lavoro attivo
+      let t = from ?? (day < 0 ? AHEAD_START : 9 * 60);
       for (const x of list) { x.at = x.pin ?? t; t = Math.max(t, x.at + x.active); }
+      busyUntil = t;
     } else {
       // Il giorno stesso: all'indietro dall'ora dell'evento, tutto pronto per l'inizio
       let free = start - TABLE - 5; // prima di apparecchiare
@@ -316,9 +319,11 @@ function prepPlan(ev) {
       if (x.at < 0 || x.at >= 24 * 60) x.warn.push('orario fuori dalla giornata');
       else if (day === 0 && x.at < 6 * 60) x.warn.push('molto presto: anticipalo al giorno prima?');
     }
-    groups.push({ day, items: list });
+    // Apparecchiare: 20 minuti prima, o appena finito di cucinare se si è in ritardo
+    const table = day === 0 && start != null ? Math.max(start - TABLE - 5, busyUntil ?? 0) : null;
+    groups.push({ day, items: list, from, first: list.length ? list[0].at : from, table });
   }
-  const custom = !!(P.order || (P.at && Object.keys(P.at).length));
+  const custom = !!(P.order || (P.at && Object.keys(P.at).length) || (P.from && Object.keys(P.from).length));
   return { groups, start, custom, flat: groups.flatMap((g) => g.items) };
 }
 
@@ -349,9 +354,10 @@ function prepHTML(ev) {
     if (!g.items.length && !shopRow) continue;
     if (g.day < 0) h += `<div class="prep-head">${d ? dayName(new Date(d.getTime() + g.day * 86400000)) + ' · ' : ''}${LABEL[g.day]}</div>`;
     else h += `<div class="prep-head">${d ? dayName(d) + ' · ' : ''}${start != null ? `${KINDS[ev.kind]?.label.toUpperCase() || 'EVENTO'} ALLE ${ev.time}` : 'IL GIORNO DELL’EVENTO'}</div>`;
+    if (g.items.length) h += `<button class="linkbtn prep-start no-print" data-act="prepfrom" data-day="${g.day}">⏰ Inizio lavori: <b>${fmtT(g.first)}</b>${g.from != null ? ' 📌' : ' (calcolato)'} · cambia</button>`;
     if (shopRow) h += `<div class="prep-row"><b class="prep-time">—</b><span><a href="#/ev/${ev.id}/spesa">Fai la spesa per l’evento</a></span></div>`;
     h += g.items.map((x, i) => row(x, g, i)).join('');
-    if (g.day === 0 && start != null && g.items.length) h += `<div class="prep-row"><b class="prep-time">${fmtT(start - TABLE - 5)}</b><span>Apparecchia e prepara da bere</span></div>`;
+    if (g.table != null && g.items.length) h += `<div class="prep-row"><b class="prep-time">${fmtT(g.table)}</b><span>Apparecchia e prepara da bere</span></div>`;
   }
   return h + `<p class="small muted" style="margin:10px 0 0">${custom
     ? 'Ordine e orari scelti da te. <button class="linkbtn" data-act="prepreset">Ripristina il calcolo automatico</button>'
@@ -377,6 +383,35 @@ function movePrep(ev, rid, dir) {
   const flat = groups.flatMap((x) => x.items.map((it) => ({ id: it.r.id, day: x.day })));
   ev.prep = { ...ev.prep, order: flat.map((x) => x.id), day: Object.fromEntries(flat.map((x) => [x.id, x.day])), at };
   return true;
+}
+
+/** Ora in cui si cominciano le preparazioni di un giorno: i piatti si susseguono da lì. */
+function prepFromDialog(ev, day) {
+  const g = prepPlan(ev).groups.find((x) => x.day === day);
+  return new Promise((resolve) => {
+    let changed = false;
+    const m = openModal(`
+      <header><h2>Inizio lavori</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <form class="mbody stack" autocomplete="off">
+        <label class="field"><span>A che ora cominci a cucinare?</span><input type="time" name="from" value="${g?.first != null ? fmtT(g.first) : '14:00'}"></label>
+        <p class="small muted" style="margin:0">I piatti si susseguono da quest’ora, uno dopo l’altro. ${day === 0 ? 'Con il calcolo automatico, invece, si parte all’indietro dall’ora dell’evento perché tutto sia pronto all’ultimo momento.' : 'In automatico si comincia alle 17:00.'}</p>
+      </form>
+      <footer><button class="btn ghost" data-act="auto">Calcolo automatico</button><span class="grow"></span><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="ok">Salva</button></footer>`,
+    { onClose: () => resolve(changed) });
+    const f = m.el.querySelector('form');
+    const set = (v) => {
+      const from = { ...(ev.prep?.from || {}) };
+      if (v == null) delete from[day]; else from[day] = v;
+      ev.prep = { ...ev.prep, from };
+      // Con un'ora di inizio i piatti seguono l'ordine: gli orari fissati a mano di quel giorno decadono
+      if (v != null && ev.prep.at && g) { ev.prep.at = { ...ev.prep.at }; for (const x of g.items) delete ev.prep.at[x.r.id]; }
+      saveEvent(ev); changed = true; m.close();
+    };
+    m.el.querySelector('[data-act=auto]').onclick = () => set(null);
+    const ok = () => { const v = toMin(f.from.value); if (v == null) { f.from.focus(); return; } set(v); };
+    m.el.querySelector('[data-act=ok]').onclick = ok;
+    f.onsubmit = (e) => { e.preventDefault(); ok(); };
+  });
 }
 
 /** Orario di inizio e durata di una ricetta nel programma. Restituisce true se ha cambiato qualcosa. */
@@ -529,6 +564,7 @@ export function eventView(el, id) {
     if (a === 'deldish' && dish) { course.dishes = course.dishes.filter((d) => d !== dish); saveEvent(ev); redraw(); }
     else if (a === 'buy' && dish) { dish.buy = !dish.buy; saveEvent(ev); redraw(); }
     else if (a === 'free' && dish) { if (await freeDishDialog(ev, course, dish)) redraw(); }
+    else if (a === 'prepfrom') { if (await prepFromDialog(ev, +e.target.closest('[data-day]').dataset.day)) redraw(); }
     else if (a === 'prepreset') { ev.prep = ev.prep?.dur ? { dur: ev.prep.dur } : undefined; if (!ev.prep) delete ev.prep; saveEvent(ev); redraw(); }
     else if (a === 'preptime') { if (await prepTimeDialog(ev, e.target.closest('[data-rid]').dataset.rid)) redraw(); }
     else if (a === 'adddish' && course) {
