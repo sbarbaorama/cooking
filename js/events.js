@@ -7,17 +7,18 @@ import { normUnit, addShoppingItems, shoppingText, pickRecipe, openModal, thumb,
 import { profile } from './menu.js';
 import { setBack } from './backlink.js';
 import { setDraft } from './views.js';
+import { ic } from './icons.js';
 
 const fresh = (el) => { const n = el.cloneNode(false); el.replaceWith(n); return n; };
 
 // ===== Tipi di occasione e esigenze degli ospiti =====
 export const KINDS = {
-  brunch: { label: 'Brunch', icon: '🥞', courses: ['Salato', 'Dolce', 'Frutta', 'Bevande'], time: '11:30' },
-  cena: { label: 'Cena', icon: '🍷', courses: ['Antipasto', 'Primo', 'Secondo', 'Contorno', 'Dolce'], time: '20:00' },
-  aperitivo: { label: 'Aperitivo', icon: '🥂', courses: ['Stuzzichini', 'Taglieri', 'Drink'], time: '19:00' },
-  compleanno: { label: 'Compleanno', icon: '🎂', courses: ['Buffet salato', 'Torta', 'Bevande'], time: '16:30' },
-  feste: { label: 'Natale e feste', icon: '🎄', courses: ['Antipasti', 'Primo', 'Secondo', 'Contorni', 'Dolci'], time: '13:00' },
-  libero: { label: 'Da zero', icon: '✏️', courses: ['Piatti'], time: '' },
+  brunch: { label: 'Brunch', icon: 'coffee', courses: ['Salato', 'Dolce', 'Frutta', 'Bevande'], time: '11:30' },
+  cena: { label: 'Cena', icon: 'wine', courses: ['Antipasto', 'Primo', 'Secondo', 'Contorno', 'Dolce'], time: '20:00' },
+  aperitivo: { label: 'Aperitivo', icon: 'cocktail', courses: ['Stuzzichini', 'Taglieri', 'Drink'], time: '19:00' },
+  compleanno: { label: 'Compleanno', icon: 'cake', courses: ['Buffet salato', 'Torta', 'Bevande'], time: '16:30' },
+  feste: { label: 'Natale e feste', icon: 'tree', courses: ['Antipasti', 'Primo', 'Secondo', 'Contorni', 'Dolci'], time: '13:00' },
+  libero: { label: 'Da zero', icon: 'pencil', courses: ['Piatti'], time: '' },
 };
 
 const DIETS = [
@@ -118,8 +119,8 @@ function saveEvent(ev) { store.upsert('events', ev); }
 // ===================== ELENCO =====================
 export function switchTabs(active) {
   return `<div class="tabs switch no-print" role="tablist">
-    <a href="#/plan" role="tab" aria-selected="${active === 'week'}" class="${active === 'week' ? 'on' : ''}">📅 Settimana</a>
-    <a href="#/events" role="tab" aria-selected="${active === 'events'}" class="${active === 'events' ? 'on' : ''}">🎉 Eventi</a></div>`;
+    <a href="#/plan" role="tab" aria-selected="${active === 'week'}" class="${active === 'week' ? 'on' : ''}">${ic('calendar')}Settimana</a>
+    <a href="#/events" role="tab" aria-selected="${active === 'events'}" class="${active === 'events' ? 'on' : ''}">${ic('sparkles')}Eventi</a></div>`;
 }
 
 export function eventsView(el) {
@@ -148,7 +149,7 @@ export function eventsView(el) {
     const p = progress(ev);
     const w = whenText(ev);
     return `<a class="ev-card" href="#/ev/${ev.id}">
-      <div class="row"><span class="ev-name grow">${esc(KINDS[ev.kind]?.icon || '🎉')} ${esc(ev.title)}</span><span class="small muted">${ev.date ? esc(longDate(ev, { weekday: false })) : 'senza data'} · ${ev.guests} ospiti</span></div>
+      <div class="row"><span class="ev-name grow">${ic(KINDS[ev.kind]?.icon || 'sparkles')}${esc(ev.title)}</span><span class="small muted">${ev.date ? esc(longDate(ev, { weekday: false })) : 'senza data'} · ${ev.guests} ospiti</span></div>
       <div class="meter"><div style="width:${p.total ? Math.round((p.filled / p.total) * 100) : 0}%"></div></div>
       <span class="small muted">${p.filled === p.total && p.total ? `Menu completo · ${p.dishes} piatti` : `Menu da completare: ${p.filled} portate su ${p.total}`}${w ? ` · ${w}` : ''}</span></a>`;
   };
@@ -157,7 +158,7 @@ export function eventsView(el) {
     <div class="page-head"><h1>Eventi</h1>${upcoming.length ? '<a class="btn primary" href="#/events/new">＋ Nuovo evento</a>' : ''}</div>
     ${switchTabs('events')}
     ${upcoming.length ? `<h2 class="ev-section">In programma</h2><div class="ev-list">${hero(upcoming[0])}${upcoming.slice(1).map(card).join('')}</div>`
-      : `<div class="empty"><span class="big">🎉</span><b>Nessun evento in programma</b><br>Un brunch, una cena con amici, un compleanno: crea il menu, calcola la spesa per tutti gli ospiti e condividilo.<div class="mt"><a class="btn primary" href="#/events/new">＋ Crea il primo evento</a></div></div>`}
+      : `<div class="empty"><span class="big">${ic('sparkles')}</span><b>Nessun evento in programma</b><br>Un brunch, una cena con amici, un compleanno: crea il menu, calcola la spesa per tutti gli ospiti e condividilo.<div class="mt"><a class="btn primary" href="#/events/new">＋ Crea il primo evento</a></div></div>`}
     ${past.length ? `<h2 class="ev-section">Passati</h2><div class="ev-list">${past.map((ev) => `
       <div class="ev-past">
         <a class="grow" href="#/ev/${ev.id}"><b>${esc(ev.title)}</b><span class="small muted">${esc(longDate(ev, { weekday: false }))} · ${ev.guests} ospiti · ${allDishes(ev).length} piatti</span>
@@ -195,7 +196,7 @@ export function newEventView(el, params = {}) {
     el.innerHTML = `
       <div class="page-head"><a class="btn ghost" href="#/events">Annulla</a><h1>${src ? 'Riusa un evento' : 'Nuovo evento'}</h1></div>
       <form class="card stack ev-form" autocomplete="off">
-        ${src ? `<div class="ev-reuse">♻️ Riparti dal menu di <b>${esc(src.title)}</b> (${esc(longDate(src, { weekday: false }))}): ${allDishes(src).length} piatti in ${src.courses.length} portate.${src.note ? `<br><span class="ev-note">“${esc(src.note)}”</span>` : ''}</div>` : ''}
+        ${src ? `<div class="ev-reuse">${ic('repeat')} Riparti dal menu di <b>${esc(src.title)}</b> (${esc(longDate(src, { weekday: false }))}): ${allDishes(src).length} piatti in ${src.courses.length} portate.${src.note ? `<br><span class="ev-note">“${esc(src.note)}”</span>` : ''}</div>` : ''}
         <label class="field"><span>Nome</span><input type="text" name="title" required maxlength="80" placeholder="Es. Brunch con amici" value="${esc(ev.title)}"></label>
         <div class="ev-when">
           <label class="field"><span>Data</span><input type="date" name="date" value="${esc(ev.date)}"></label>
@@ -203,7 +204,7 @@ export function newEventView(el, params = {}) {
           <label class="field"><span>Ospiti</span><input type="number" name="guests" min="1" max="200" value="${ev.guests}"></label>
         </div>
         ${src ? '' : `<div><div class="opt-lab">Che occasione è?</div>
-          <div class="kind-grid">${Object.entries(KINDS).map(([k, x]) => `<button type="button" class="kind ${kind === k ? 'on' : ''}" data-kind="${k}"><b>${x.icon} ${x.label}</b><span>${x.courses.join(' · ')}</span></button>`).join('')}</div>
+          <div class="kind-grid">${Object.entries(KINDS).map(([k, x]) => `<button type="button" class="kind ${kind === k ? 'on' : ''}" data-kind="${k}"><b>${ic(x.icon)}${x.label}</b><span>${x.courses.join(' · ')}</span></button>`).join('')}</div>
           ${store.list('events').some(isPast) || store.list('events').length ? '<a class="small" href="#/events">oppure riusa un evento passato →</a>' : ''}</div>`}
         <div><div class="opt-lab">Esigenze degli ospiti</div><div class="chips" id="diets">${dietPickerHTML(ev.diets)}</div></div>
         <div class="row"><span class="grow"></span><button class="btn primary" type="submit">${src ? 'Crea e modifica il menu' : 'Crea evento e scegli i piatti'}</button></div>
@@ -342,11 +343,11 @@ function prepHTML(ev) {
     const downTitle = last ? (g.day === -1 ? 'Sposta al giorno dell’evento' : 'Sposta al giorno dopo') : 'Sposta dopo';
     const passive = x.tot - x.active;
     return `<div class="prep-row ${x.warn.length ? 'clash' : ''}" data-rid="${x.r.id}">
-      <button class="prep-time" data-act="preptime" title="Cambia orario e durata">${fmtT(x.at)}${x.pin != null ? '<i aria-label="orario fissato">📌</i>' : ''}</button>
+      <button class="prep-time" data-act="preptime" title="Cambia orario e durata">${fmtT(x.at)}${x.pin != null ? '<i aria-label="orario fissato">' + ic('pin') + '</i>' : ''}</button>
       <span class="grow"><a href="#/r/${x.r.id}">${esc(x.r.title)}</a>
         <span class="small muted prep-dur">${minToText(x.tot)}${passive > 0 ? ` · ${minToText(x.active)} di lavoro` : ''}${x.auto && !x.known ? ' (stima)' : ''} · pronto alle ${fmtT(x.end)}</span>
-        ${x.warn.map((w) => `<span class="small prep-warn">⚠️ ${esc(w)}</span>`).join('')}</span>
-      <span class="prep-ctl no-print"><button data-act="preptime" title="Cambia orario e durata" aria-label="Cambia orario e durata">⏱</button><button data-pm="-1" ${canUp ? '' : 'disabled'} title="${upTitle}" aria-label="${upTitle}">${first && canUp ? '⤒' : '↑'}</button><button data-pm="1" ${canDown ? '' : 'disabled'} title="${downTitle}" aria-label="${downTitle}">${last && canDown ? '⤓' : '↓'}</button></span></div>`;
+        ${x.warn.map((w) => `<span class="small prep-warn">${ic('alert')}${esc(w)}</span>`).join('')}</span>
+      <span class="prep-ctl no-print"><button data-act="preptime" title="Cambia orario e durata" aria-label="Cambia orario e durata">${ic('clock')}</button><button data-pm="-1" ${canUp ? '' : 'disabled'} title="${upTitle}" aria-label="${upTitle}">${ic(first && canUp ? 'arrow-top' : 'arrow-up')}</button><button data-pm="1" ${canDown ? '' : 'disabled'} title="${downTitle}" aria-label="${downTitle}">${ic(last && canDown ? 'arrow-bottom' : 'arrow-down')}</button></span></div>`;
   };
   let h = '';
   for (const g of groups) {
@@ -354,7 +355,7 @@ function prepHTML(ev) {
     if (!g.items.length && !shopRow) continue;
     if (g.day < 0) h += `<div class="prep-head">${d ? dayName(new Date(d.getTime() + g.day * 86400000)) + ' · ' : ''}${LABEL[g.day]}</div>`;
     else h += `<div class="prep-head">${d ? dayName(d) + ' · ' : ''}${start != null ? `${KINDS[ev.kind]?.label.toUpperCase() || 'EVENTO'} ALLE ${ev.time}` : 'IL GIORNO DELL’EVENTO'}</div>`;
-    if (g.items.length) h += `<button class="linkbtn prep-start no-print" data-act="prepfrom" data-day="${g.day}">⏰ Inizio lavori: <b>${fmtT(g.first)}</b>${g.from != null ? ' 📌' : ' (calcolato)'} · cambia</button>`;
+    if (g.items.length) h += `<button class="linkbtn prep-start no-print" data-act="prepfrom" data-day="${g.day}">${ic('alarm')}Inizio lavori: <b>${fmtT(g.first)}</b>${g.from != null ? ' ' + ic('pin') : ' (calcolato)'} · cambia</button>`;
     if (shopRow) h += `<div class="prep-row"><b class="prep-time">—</b><span><a href="#/ev/${ev.id}/spesa">Fai la spesa per l’evento</a></span></div>`;
     h += g.items.map((x, i) => row(x, g, i)).join('');
     if (g.table != null && g.items.length) h += `<div class="prep-row"><b class="prep-time">${fmtT(g.table)}</b><span>Apparecchia e prepara da bere</span></div>`;
@@ -391,7 +392,7 @@ function prepFromDialog(ev, day) {
   return new Promise((resolve) => {
     let changed = false;
     const m = openModal(`
-      <header><h2>Inizio lavori</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>Inizio lavori</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <form class="mbody stack" autocomplete="off">
         <label class="field"><span>A che ora cominci a cucinare?</span><input type="time" name="from" value="${g?.first != null ? fmtT(g.first) : '14:00'}"></label>
         <p class="small muted" style="margin:0">I piatti si susseguono da quest’ora, uno dopo l’altro. ${day === 0 ? 'Con il calcolo automatico, invece, si parte all’indietro dall’ora dell’evento perché tutto sia pronto all’ultimo momento.' : 'In automatico si comincia alle 17:00.'}</p>
@@ -422,7 +423,7 @@ function prepTimeDialog(ev, rid) {
   return new Promise((resolve) => {
     let changed = false;
     const m = openModal(`
-      <header><h2>${esc(r.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>${esc(r.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <form class="mbody stack" autocomplete="off">
         <div class="ev-when">
           <label class="field"><span>Inizio</span><input type="time" name="at" value="${fmtT(x.at)}"></label>
@@ -430,7 +431,7 @@ function prepTimeDialog(ev, rid) {
           <label class="field"><span>Lavoro (min)</span><input type="number" name="active" min="0" max="2880" step="5" value="${x.active}"></label>
         </div>
         <p class="small muted" style="margin:0">Il <b>lavoro</b> è il tempo in cui sei impegnato ai fornelli; il resto (cottura in forno, lievitazione, riposo in frigo) lascia libero di preparare altro. Pronto alle <b id="pt-end">${fmtT(x.end)}</b>.</p>
-        ${x.pin != null ? '<p class="small" style="margin:0">📌 Orario fissato da te: gli altri piatti si organizzano attorno.</p>' : ''}
+        ${x.pin != null ? '<p class="small" style="margin:0">' + ic('pin') + ' Orario fissato da te: gli altri piatti si organizzano attorno.</p>' : ''}
         <label class="row small"><input type="checkbox" name="save"> Aggiorna anche i tempi della ricetta</label>
       </form>
       <footer><button class="btn ghost" data-act="auto">Calcola in automatico</button><span class="grow"></span><button class="btn" data-close>Annulla</button><button class="btn primary" data-act="ok">Salva</button></footer>`,
@@ -475,7 +476,7 @@ function prepTimeDialog(ev, rid) {
 
 export function eventView(el, id) {
   const ev = store.get('events', id);
-  if (!ev) { el.innerHTML = '<div class="empty"><span class="big">🤷</span>Evento non trovato.<br><a href="#/events">Torna agli eventi</a></div>'; return; }
+  if (!ev) { el.innerHTML = '<div class="empty"><span class="big">' + ic('help') + '</span>Evento non trovato.<br><a href="#/events">Torna agli eventi</a></div>'; return; }
   const shop = eventShopping(ev);
   const toBuy = shop.filter((i) => !i.have).length;
   const inHouse = shop.filter((i) => i.have).length;
@@ -497,9 +498,9 @@ export function eventView(el, id) {
       </div>
       <div class="row ev-actions">
         <button class="btn" data-act="edit">Modifica</button>
-        <a class="btn" href="#/events/new?from=${ev.id}">♻️ Riusa</a>
-        <a class="btn" href="#/ev/${ev.id}/menu">💌 Condividi menu</a>
-        <a class="btn primary" href="#/ev/${ev.id}/spesa">🛒 Aggiungi alla spesa</a>
+        <a class="btn" href="#/events/new?from=${ev.id}">${ic('repeat')}Riusa</a>
+        <a class="btn" href="#/ev/${ev.id}/menu">${ic('mail')}Condividi menu</a>
+        <a class="btn primary" href="#/ev/${ev.id}/spesa">${ic('cart')}Aggiungi alla spesa</a>
       </div>
     </header>
     <div class="ev-cols">
@@ -507,19 +508,19 @@ export function eventView(el, id) {
         ${ev.courses.map((c) => `
           <div class="course" data-c="${c.id}">
             <div class="course-head"><h2>${esc(c.name)}</h2><span class="small muted">${c.dishes.length ? `${c.dishes.length} ${c.dishes.length === 1 ? 'piatto' : 'piatti'}` : ''}</span>
-              <button class="btn ghost icon sm" data-act="delcourse" title="Elimina la portata" aria-label="Elimina la portata ${esc(c.name)}">✕</button></div>
+              <button class="btn ghost icon sm" data-act="delcourse" title="Elimina la portata" aria-label="Elimina la portata ${esc(c.name)}">${ic('x')}</button></div>
             ${c.dishes.map((d) => {
               const r = recipeOf(d);
               const warns = dishWarnings(r, ev.diets || {});
               return `<div class="dish" data-d="${d.id}">
-                ${r ? thumb(r, 'ev-thumb') : `<div class="ev-thumb">${d.buy ? '🛍️' : '🍽️'}</div>`}
+                ${r ? thumb(r, 'ev-thumb') : `<div class="ev-thumb">${ic(d.buy ? 'bag' : 'plate')}</div>`}
                 <div class="grow"><div class="dish-title">${r ? `<a href="#/r/${r.id}">${esc(r.title)}</a>` : `<button class="linkbtn" data-act="free" title="Crea o collega la ricetta">${esc(d.title || '?')}</button>`}</div>
                   <div class="small muted">${esc(dishMeta(d, r))}</div>
                   ${warns.length ? `<div class="chips dish-warn">${warns.map((w) => `<span class="chip warn sm-chip">${esc(w)}</span>`).join('')}</div>` : ''}</div>
                 <div class="dish-ctl">
                   ${r ? `<button data-sv="-1" title="Meno porzioni" aria-label="Meno porzioni">−</button><button data-sv="1" title="Più porzioni" aria-label="Più porzioni">＋</button>`
-                    : `<button data-act="buy" class="${d.buy ? 'on' : ''}" title="${d.buy ? 'Non è da comprare' : 'Da comprare già pronto'}" aria-label="Da comprare">🛒</button>`}
-                  <button data-act="deldish" title="Togli dal menu" aria-label="Togli dal menu">✕</button>
+                    : `<button data-act="buy" class="${d.buy ? 'on' : ''}" title="${d.buy ? 'Non è da comprare' : 'Da comprare già pronto'}" aria-label="Da comprare">${ic('bag')}</button>`}
+                  <button data-act="deldish" title="Togli dal menu" aria-label="Togli dal menu">${ic('x')}</button>
                 </div></div>`;
             }).join('')}
             <button class="add-dish" data-act="adddish">＋ Aggiungi piatto</button>
@@ -596,15 +597,15 @@ function freeDishDialog(ev, course, dish) {
   return new Promise((resolve) => {
     let acting = false;
     const m = openModal(`
-      <header><h2>${esc(dish.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>${esc(dish.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <div class="mbody stack">
         <p class="small muted" style="margin:0">È un piatto libero, senza ricetta. Aggiungi la ricetta: verrà collegata al menu e i suoi ingredienti entreranno nella spesa dell’evento.</p>
         <ul class="pick-list">
-          <li><button data-f="write">✍️ Scrivi la ricetta<span class="small muted">Si apre l’editor con il nome già compilato</span></button></li>
-          <li><button data-f="import">📋 Incolla o importa da un link</button></li>
-          <li><button data-f="web">🔎 Cerca “${esc(dish.title)}” sul web</button></li>
-          <li><button data-f="link">📖 Usa una ricetta che hai già</button></li>
-          <li><button data-f="rename">🔤 Rinomina il piatto</button></li>
+          <li><button data-f="write">${ic('pencil')}Scrivi la ricetta<span class="small muted">Si apre l’editor con il nome già compilato</span></button></li>
+          <li><button data-f="import">${ic('clipboard')}Incolla o importa da un link</button></li>
+          <li><button data-f="web">${ic('search')}Cerca “${esc(dish.title)}” sul web</button></li>
+          <li><button data-f="link">${ic('book')}Usa una ricetta che hai già</button></li>
+          <li><button data-f="rename">${ic('type')}Rinomina il piatto</button></li>
         </ul>
       </div>`, { onClose: () => { if (!acting) resolve(false); } });
     m.el.addEventListener('click', async (e) => {
@@ -636,7 +637,7 @@ function askText(title, label, { placeholder = '', value = '', ok: okLabel = 'Ag
   return new Promise((resolve) => {
     let val = null;
     const m = openModal(`
-      <header><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <form class="mbody"><label class="field"><span>${esc(label)}</span><input type="text" id="ask" maxlength="60" placeholder="${esc(placeholder)}" value="${esc(value)}"></label></form>
       <footer><button class="btn" data-close>Annulla</button><button class="btn primary" id="ask-ok">${esc(okLabel)}</button></footer>`, { onClose: () => resolve(val) });
     const inp = m.el.querySelector('#ask');
@@ -652,7 +653,7 @@ function editEventDialog(ev) {
     let changed = false;
     const diets = { ...(ev.diets || {}) };
     const m = openModal(`
-      <header><h2>Modifica evento</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>Modifica evento</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <form class="mbody stack" id="ev-edit">
         <label class="field"><span>Nome</span><input type="text" name="title" required maxlength="80" value="${esc(ev.title)}"></label>
         <div class="ev-when two">
@@ -767,10 +768,10 @@ export function eventShopView(el, id) {
       ${home.length ? `<details class="ev-home"${home.some((i) => sel.has(i.key)) ? ' open' : ''}><summary>${home.length} ${home.length === 1 ? 'prodotto' : 'prodotti'} già in casa (${esc(home.slice(0, 3).map((i) => i.name.toLowerCase()).join(', '))}${home.length > 3 ? '…' : ''})</summary>
         <p class="small muted">Non vengono aggiunti alla lista: spunta quelli di cui ti serve una scorta in più.</p>${groups(home)}</details>` : ''}
       <div class="ev-bar">
-        <button class="btn primary" data-act="add" ${n ? '' : 'disabled'}>🛒 Aggiungi ${n} ${n === 1 ? 'prodotto' : 'prodotti'} alla spesa</button>
+        <button class="btn primary" data-act="add" ${n ? '' : 'disabled'}>${ic('cart')}Aggiungi ${n} ${n === 1 ? 'prodotto' : 'prodotti'} alla spesa</button>
         <span class="small muted">Nella lista saranno segnati «per ${esc(shopLabel(ev))}»</span>
       </div>`
-    : `<div class="empty"><span class="big">🛒</span>Il menu non ha ancora ricette.<br><a href="#/ev/${ev.id}">Aggiungi i piatti</a></div>`}`;
+    : `<div class="empty"><span class="big">${ic('cart')}</span>Il menu non ha ancora ricette.<br><a href="#/ev/${ev.id}">Aggiungi i piatti</a></div>`}`;
 
   el.addEventListener('change', (e) => {
     const k = e.target.closest('[data-k]')?.dataset.k;
@@ -829,7 +830,7 @@ export function eventMenuView(el, id) {
       <div class="row no-print" style="justify-content:center">
         <button class="btn wa" data-act="wa">${WA_ICON} Invia su WhatsApp</button>
         <button class="btn" data-act="copy">Copia testo</button>
-        <button class="btn" data-act="print">🖨️ Stampa / PDF</button>
+        <button class="btn" data-act="print">${ic('printer')}Stampa / PDF</button>
       </div>
     </div>`;
   el.addEventListener('click', async (e) => {
@@ -848,7 +849,7 @@ export function eventAddDialog(r) {
   const events = store.list('events').filter((e) => !isPast(e)).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   if (!events.length) { toast('Nessun evento in programma: creane uno nella sezione Eventi', 4000); return; }
   const m = openModal(`
-    <header><h2>Aggiungi a un evento</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+    <header><h2>Aggiungi a un evento</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
     <div class="mbody stack">
       <div><b>${esc(recipeEmoji(r))} ${esc(r.title)}</b></div>
       <label class="field"><span>Evento</span><select id="ev-sel">${events.map((e) => `<option value="${e.id}">${esc(e.title)}${e.date ? ' · ' + esc(longDate(e, { weekday: false })) : ''}</option>`).join('')}</select></label>

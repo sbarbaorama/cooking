@@ -5,6 +5,7 @@ import { esc, uid, fmtQty, toast, now, dialogFocus, minToText, thumbFace, recipe
 import { parseIngredient, formatIngredient, findTimes, isGroupHeader } from './parser.js';
 import { tokens, ingredientName, prepareHave, findHave, aisleOf } from './match.js';
 import { isConfigured, downloadDataUrl } from './github.js';
+import { ic } from './icons.js';
 
 // ===== Immagini =====
 const imgCache = new Map();
@@ -71,13 +72,13 @@ export function pickRecipe(title = 'Scegli una ricetta', { allowFree = true, inW
     // Le più cucinate prima, poi in ordine alfabetico
     const recipes = store.list('recipes').sort((a, b) => (b.cookedCount || 0) - (a.cookedCount || 0) || a.title.localeCompare(b.title, 'it'));
     const m = openModal(`
-      <header><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <div class="mbody">
         <div class="search"><input type="search" id="pick-q" placeholder="Cerca${allowFree ? ' o scrivi un piatto' : ' una ricetta'}" aria-label="Cerca ricetta${allowFree ? ' o scrivi un piatto' : ''}" autocomplete="off" enterkeyhint="done"></div>
         ${allowFree ? '<p class="small muted pick-tip">Invio sceglie la prima ricetta; se non ce ne sono, usa quello che hai scritto.</p>' : ''}
         <ul class="pick-list" id="pick-list"></ul>
       </div>
-      <footer><button class="btn" data-act="random">🎲 A caso</button><span class="grow"></span><button class="btn" data-close>Annulla</button></footer>`,
+      <footer><button class="btn" data-act="random">${ic('dice')}A caso</button><span class="grow"></span><button class="btn" data-close>Annulla</button></footer>`,
     { onClose: () => resolve(result) });
     const q = m.el.querySelector('#pick-q');
     const listEl = m.el.querySelector('#pick-list');
@@ -90,7 +91,7 @@ export function pickRecipe(title = 'Scegli una ricetta', { allowFree = true, inW
       const s = q.value.trim().toLowerCase();
       found = recipes.filter((r) => !s || r.title.toLowerCase().includes(s)).slice(0, 40);
       listEl.innerHTML = found.map((r) => `<li><button data-id="${r.id}">${miniTile(r)}<span class="pick-t">${esc(r.title)}${inWeek.has(r.id) ? ' <span class="chip sm">già in settimana</span>' : ''}<span class="small muted">${esc(meta(r))}</span></span></button></li>`).join('') +
-        (allowFree && s ? `<li><button data-free="1">✍️ Scrivi solo “${esc(q.value.trim())}”<span class="small muted">senza collegare una ricetta</span></button></li>` : '') +
+        (allowFree && s ? `<li><button data-free="1">${ic('pencil')}Scrivi solo “${esc(q.value.trim())}”<span class="small muted">senza collegare una ricetta</span></button></li>` : '') +
         (!found.length && !s ? '<li class="muted small">Nessuna ricetta salvata.</li>' : '') +
         (!found.length && s && !allowFree ? '<li class="muted small">Nessuna ricetta con questo nome.</li>' : '');
     };
@@ -239,7 +240,7 @@ function drawTimers() {
     return `<div class="timer ${t.ringing ? 'ring' : ''} ${t.flash ? 'flash' : ''}" data-id="${t.id}" role="timer">
       <div class="timer-txt"><b class="timer-time">${t.ringing ? 'Tempo scaduto' : fmtClock(left)}</b><span class="timer-lab">${esc(t.label)}</span></div>
       ${t.ringing ? '' : '<button data-t="add" aria-label="Aggiungi un minuto">+1′</button>'}
-      <button data-t="x" aria-label="${t.ringing ? 'Ferma la suoneria' : 'Annulla il timer'}">${t.ringing ? 'Ferma' : '✕'}</button></div>`;
+      <button data-t="x" aria-label="${t.ringing ? 'Ferma la suoneria' : 'Annulla il timer'}">${t.ringing ? 'Ferma' : ic('x')}</button></div>`;
   }).join('');
   // Le durate nel testo mostrano il conto alla rovescia del loro timer
   document.querySelectorAll('.timer-link').forEach((b) => {
@@ -334,7 +335,7 @@ export function stepHTML(text, stepNo) {
   let out = '', pos = 0;
   for (const t of times) {
     out += esc(text.slice(pos, t.index));
-    out += `<button class="timer-link" data-timer="${t.seconds}" data-label="${esc(timerLabel(text, t.index, stepNo))}" aria-label="Avvia un timer di ${esc(t.text)}">⏱ ${esc(t.text)}</button>`;
+    out += `<button class="timer-link" data-timer="${t.seconds}" data-label="${esc(timerLabel(text, t.index, stepNo))}" aria-label="Avvia un timer di ${esc(t.text)}">${ic('clock')}${esc(t.text)}</button>`;
     pos = t.index + t.length;
   }
   return out + esc(text.slice(pos));
@@ -417,16 +418,16 @@ export function cookMode(r, factor = 1, { ticked = new Set(), onClose } = {}) {
     const pct = steps.length ? Math.min(100, (Math.min(i + 1, steps.length) / steps.length) * 100) : 100;
     el.innerHTML = `
       <div class="cook-top">
-        <button class="btn icon" data-c="close" aria-label="Chiudi la modalità cucina">✕</button>
+        <button class="btn icon" data-c="close" aria-label="Chiudi la modalità cucina">${ic('x')}</button>
         <div class="t">${esc(r.title)}</div>
-        <button class="btn cook-ings-btn ${showIngs ? 'on' : ''}" data-c="ings" aria-expanded="${showIngs}">🧾 Ingredienti</button>
+        <button class="btn cook-ings-btn ${showIngs ? 'on' : ''}" data-c="ings" aria-expanded="${showIngs}">${ic('list')}Ingredienti</button>
       </div>
       <div class="cook-progress" role="progressbar" aria-label="Avanzamento" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${Math.min(i + 1, steps.length)}"><div style="width:${pct}%"></div></div>
       <div class="cook-main ${showIngs ? 'with-ings' : ''}">
         <div class="cook-body" aria-live="polite">
-          ${last ? `<div class="center"><div style="font-size:4rem">🎉</div><h1>Buon appetito!</h1>
+          ${last ? `<div class="center"><div class="cook-done">${ic('check-circle')}</div><h1>Buon appetito!</h1>
               <p class="muted">Vuoi segnare la ricetta come cucinata?</p>
-              <div class="row" style="justify-content:center"><button class="btn primary" data-c="cooked">✓ Sì, l'ho cucinata</button><button class="btn" data-c="close">Chiudi</button></div></div>`
+              <div class="row" style="justify-content:center"><button class="btn primary" data-c="cooked">${ic('check')}Sì, l'ho cucinata</button><button class="btn" data-c="close">Chiudi</button></div></div>`
           : header ? `<div class="cook-step-n">Sezione</div><div class="cook-step"><b>${esc(steps[i])}</b></div>`
           : `<div class="cook-step-n">Passaggio ${stepNo[i]} di ${nSteps}</div>${resumed && !moved ? `<p class="cook-resume small">Ripreso da dove eri rimasto. <button class="linkbtn" data-c="restart">Ricomincia dall’inizio</button></p>` : ''}<div class="cook-step">${stepHTML(steps[i], stepNo[i])}</div>
              ${here.length ? `<div class="cook-here"><div class="cook-here-t">In questo passaggio</div>${ingList(here, 'cook-here-list')}</div>` : ''}`}
@@ -436,8 +437,8 @@ export function cookMode(r, factor = 1, { ticked = new Set(), onClose } = {}) {
         <aside class="cook-ings" aria-label="Tutti gli ingredienti"><div class="cook-here-t">Tutti gli ingredienti${factor !== 1 ? ' (dosi ricalcolate)' : ''}</div>${ingList(allIdx, 'cook-all-list')}</aside>
       </div>
       <div class="cook-nav">
-        <button class="btn" data-c="prev" ${i === 0 ? 'disabled' : ''}>← Indietro</button>
-        ${last ? '' : `<button class="btn primary" data-c="next">${i === steps.length - 1 ? 'Fine' : 'Avanti →'}</button>`}
+        <button class="btn" data-c="prev" ${i === 0 ? 'disabled' : ''}>${ic('arrow-left')}Indietro</button>
+        ${last ? '' : `<button class="btn primary" data-c="next">${i === steps.length - 1 ? 'Fine' : 'Avanti' + ic('arrow-right')}</button>`}
       </div>`;
     save();
     if (focusNext) (el.querySelector('[data-c=next]') || el.querySelector('[data-c=cooked]') || el.querySelector('[data-c=close]'))?.focus();
@@ -519,5 +520,5 @@ export function markCooked(r) {
   cur.cookedCount = (cur.cookedCount || 0) + 1;
   cur.lastCooked = now();
   store.upsert('recipes', cur);
-  toast('Segnata come cucinata 👨‍🍳');
+  toast('Segnata come cucinata');
 }

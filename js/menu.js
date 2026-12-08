@@ -55,11 +55,11 @@ export function profile(r) {
 }
 
 export const STYLES = {
-  varieta: { label: 'Varietà', icon: '🎨', hint: 'Un po’ di tutto: pasta, carne, pesce e verdure a rotazione' },
-  vegetale: { label: 'Vegetale', icon: '🥦', hint: 'Niente carne né pesce', only: (p) => p.veg },
-  pasta: { label: 'Pasta', icon: '🍝', hint: 'Primi di pasta, riso e cereali', prefer: (p) => p.pasta },
-  carne: { label: 'Carne', icon: '🥩', hint: 'Piatti di carne', prefer: (p) => p.meat, first: (p) => p.meat && !p.pasta },
-  dietetico: { label: 'Dietetico', icon: '🥗', hint: 'Piatti leggeri, fino a circa 450–550 kcal a porzione, niente fritti', only: (p) => p.light },
+  varieta: { label: 'Varietà', icon: 'shuffle', hint: 'Un po’ di tutto: pasta, carne, pesce e verdure a rotazione' },
+  vegetale: { label: 'Vegetale', icon: 'leaf', hint: 'Niente carne né pesce', only: (p) => p.veg },
+  pasta: { label: 'Pasta', icon: 'bowl', hint: 'Primi di pasta, riso e cereali', prefer: (p) => p.pasta },
+  carne: { label: 'Carne', icon: 'drumstick', hint: 'Piatti di carne', prefer: (p) => p.meat, first: (p) => p.meat && !p.pasta },
+  dietetico: { label: 'Dietetico', icon: 'feather', hint: 'Piatti leggeri, fino a circa 450–550 kcal a porzione, niente fritti', only: (p) => p.light },
 };
 
 /** Quante ricette sono adatte a ciascuno stile (per mostrarlo nella scelta). */

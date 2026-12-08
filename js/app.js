@@ -8,6 +8,7 @@ import { initServiceWorker } from './version.js';
 import { findSharedUrl } from './parser.js';
 import { eventsView, newEventView, eventView, eventShopView, eventMenuView } from './events.js';
 import { setBack } from './backlink.js';
+import { ic } from './icons.js';
 
 const viewEl = document.getElementById('view');
 let currentKey = '';
@@ -61,7 +62,7 @@ function route({ keepScroll = false } = {}) {
     }
   } catch (e) {
     console.error(e);
-    el.innerHTML = `<div class="empty"><span class="big">⚠️</span><p>Questa pagina non si è aperta. I tuoi dati non sono stati toccati: torna alle ricette e riprova.</p>
+    el.innerHTML = `<div class="empty"><span class="big">${ic('alert')}</span><p>Questa pagina non si è aperta. I tuoi dati non sono stati toccati: torna alle ricette e riprova.</p>
       <p><a class="btn primary" href="#/">Torna alle ricette</a></p>
       <details class="small muted"><summary>Dettagli tecnici</summary><code>${esc(String(e.message || e))}</code></details></div>`;
   }

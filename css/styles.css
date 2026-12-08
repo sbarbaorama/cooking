@@ -311,7 +311,7 @@ label.field > span { display: block; font-size: .76rem; font-weight: 700; color:
 .stars { display: inline-flex; gap: 2px; }
 .stars button { border: 0; background: none; font-size: 1.4rem; cursor: pointer; padding: 0 1px; color: var(--muted); line-height: 1; transition: transform .1s; min-width: 32px; min-height: 36px; }
 .stars button:hover { transform: scale(1.15); }
-.stars button.on { color: var(--lemon); }
+.stars button.on { color: var(--accent); }
 .detail-cols { display: grid; grid-template-columns: minmax(270px, .8fr) minmax(0, 1.4fr); gap: 24px; align-items: start; }
 @media (max-width: 860px) { .detail-cols { grid-template-columns: 1fr; } }
 .ing-list { list-style: none; padding: 0; margin: 0; }
@@ -609,7 +609,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
 
 .btn.icon { position: relative; }
 .btn.icon .plus { position: absolute; right: 4px; bottom: 2px; font-size: .7rem; font-weight: 800; color: #25d366; }
-.btn.icon svg { color: #25d366; }
+.btn.icon:has(.plus) svg { color: #25d366; }
 
 .toast.has-action { pointer-events: none; display: flex; align-items: center; gap: 14px; padding-right: 8px; text-align: left; }
 .toast button {
@@ -1065,3 +1065,46 @@ textarea.autogrow { min-height: 9.5em; resize: vertical; }
 .mini-face { display: inline-block; width: 20px; margin-right: 6px; text-align: center; flex: none; }
 .pick-list .mini-tile { width: 28px; height: 28px; background-size: 28px 28px; border-radius: 7px; margin: 0; vertical-align: middle; }
 .pick-list .mini-face { width: 28px; margin: 0; font-size: 1.2rem; }
+
+/* ===== Icone disegnate (js/icons.js) ===== */
+/* Stesso tratto della barra di navigazione; prendono il colore del testo */
+.i { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.2em; }
+.pick-list .i, .tabs .i, .seg .i, .linkbtn .i, h3 > .i { margin-right: .45em; }
+.btn.icon .i { width: 20px; height: 20px; }
+.modal header .btn .i, .timer button .i { width: 20px; height: 20px; }
+.tabs button, .tabs a { display: inline-flex; align-items: center; justify-content: center; }
+.pick-list li button > .i { width: 22px; height: 22px; color: var(--accent); margin: 0; }
+.pick-list li button[style*="danger"] > .i { color: inherit; }
+h3 > .i { color: var(--accent); width: 1.1em; height: 1.1em; vertical-align: -.15em; }
+.empty .big { color: var(--accent); }
+.empty .big .i { width: 44px; height: 44px; }
+.rcard .fav { color: var(--accent); }
+.rcard .fav .i { width: 15px; height: 15px; }
+.rcard .meta > span { display: inline-flex; align-items: center; gap: 3px; }
+.rcard .meta .i { width: 14px; height: 14px; }
+.rcard .meta .rate { color: var(--accent); gap: 0; }
+.rcard .meta .season { color: var(--olive); }
+.facts-line .i { width: 18px; height: 18px; margin-right: 4px; color: var(--accent); }
+.stars button .i { width: 26px; height: 26px; }
+.btn.on .i { color: inherit; }
+.season-note .i, .ev-reuse .i, .card.mb > .i, .small > .i, .import-status .i { width: 18px; height: 18px; margin-right: 2px; }
+.season-note > .i { color: var(--olive); }
+.timer-link .i { width: 1em; height: 1em; margin-right: 3px; vertical-align: -.12em; }
+.kind b { display: inline-flex; align-items: center; gap: 7px; }
+.kind b .i { width: 20px; height: 20px; color: var(--accent); }
+.ev-name { display: inline-flex; align-items: center; gap: 8px; }
+.ev-name .i { width: 20px; height: 20px; color: var(--accent); }
+.style-opt .ico .i { width: 26px; height: 26px; color: var(--accent); }
+.ev-thumb { color: var(--accent); }
+.ev-thumb > .i { width: 22px; height: 22px; }
+.dish-ctl button .i, .prep-ctl button .i, .plan-item button .i { width: 17px; height: 17px; vertical-align: middle; }
+.prep-time i .i, .prep-start .i { width: 15px; height: 15px; }
+.chip .i { width: 15px; height: 15px; margin-right: 3px; }
+.cook-done { color: var(--olive); }
+.cook-done .i { width: 72px; height: 72px; }
+.photo-add { display: inline-flex; align-items: center; gap: 7px; }
+.photo-add .i { width: 18px; height: 18px; }
+@media (max-width: 560px) {
+  .tabs.tabs-3 button { flex-direction: column; gap: 2px; }
+  .tabs.tabs-3 button .i { margin: 0; }
+}

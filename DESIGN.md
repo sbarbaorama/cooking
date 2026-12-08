@@ -190,7 +190,7 @@ Comparsa della vista solo in opacità (0.25s; un `transform` sposterebbe le barr
 
 ## 9. Questioni aperte (non ancora risolte)
 
-- **Emoji e glifi Unicode come icone** in diverse viste: ⏱ e 🔥 nei meta delle schede, 🎲 su "Ispirami", "+" testuale nel FAB, ↻ ✕ ⋯ nel menu, ✓ nei passaggi fatti, ▸ nei riepiloghi di "Altro", icone emoji degli stili del menu. Vanno sostituiti con SVG disegnati come quelli della navigazione. (Le emoji scelte dall'utente per una ricetta sono contenuto, non icone, e restano.)
+- **Glifi residui**: le icone dell'interfaccia sono ora SVG disegnati (`js/icons.js`, funzione `ic(nome)`, tratto 1.8 come la navigazione). Restano come testo il "+" del pulsante flottante, il ⋯ delle azioni e il ▸ dei riepiloghi in "Altro"; le frecce → nel testo descrittivo e le emoji nei messaggi WhatsApp sono contenuto. Le emoji scelte dall'utente per una ricetta restano.
 - **Manca la scheda "Stasera" su Ricette**: la storia del contratto ("vede cosa cucinare stasera") non ha ancora un elemento in apertura.
 - **L'etichetta "Menu ed eventi"** nella barra in basso va su due righe.
 - **Colori fuori variabile**: #13254d, #b8c6e6, #f2b705, #e1f1e7 scritti a mano in eventi (`.ev-hero`, `.ev-shopcard`, `.ev-tag`), timer, barra di aggiornamento e biglietto del menu; ombra di `.shop-add` in rgba(20,30,40); verde WhatsApp in due valori diversi (#1a9e55, #25d366).

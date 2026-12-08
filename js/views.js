@@ -12,6 +12,7 @@ import { seasonInfo, monthName } from './season.js';
 import { webSearchPanel } from './websearch.js';
 import { estimateKcal, recipeKcal } from './nutrition.js';
 import { getBack, setBack, backButton } from './backlink.js';
+import { ic } from './icons.js';
 
 const listState = { q: '', tag: '', cat: '', sort: 'recent', fav: false, season: false, open: false };
 let draft = null;
@@ -37,7 +38,7 @@ export function recipesView(el) {
   if (!all.length) {
     el.innerHTML = `
       <div class="empty">
-        <span class="big">📖</span>
+        <span class="big">${ic('book')}</span>
         <h1>Il tuo ricettario è vuoto</h1>
         <p>Incolla una ricetta trovata online, importala da un link o scrivila a mano.</p>
         <div class="row" style="justify-content:center">
@@ -58,7 +59,7 @@ export function recipesView(el) {
   el.innerHTML = `
     <div class="page-head">
       <h1>Le mie ricette <span class="muted small" id="count"></span></h1>
-      <button class="btn" data-act="random" title="Una ricetta a caso">🎲 Ispirami</button>
+      <button class="btn" data-act="random" title="Una ricetta a caso">${ic('dice')}Ispirami</button>
     </div>
     <div class="lib-filters ${listState.open ? 'open' : ''}" id="lib">
     <div class="toolbar">
@@ -71,8 +72,8 @@ export function recipesView(el) {
         ${[['recent', 'Più recenti'], ['az', 'A → Z'], ['rating', 'Più votate'], ['cooked', 'Più cucinate'], ['time', 'Più veloci'], ['kcal', 'Meno caloriche'], ['forgotten', 'Da riscoprire']]
           .map(([v, l]) => `<option value="${v}" ${v === listState.sort ? 'selected' : ''}>${l}</option>`).join('')}
       </select>
-      <button class="btn ${listState.fav ? 'on' : ''}" id="fav" title="Solo preferite">★ Preferite</button>
-      <button class="btn ${listState.season ? 'on' : ''}" id="season" title="Ricette con frutta e verdura di ${monthName()}">🌿 Di stagione</button>
+      <button class="btn ${listState.fav ? 'on' : ''}" id="fav" title="Solo preferite">${ic('star')}Preferite</button>
+      <button class="btn ${listState.season ? 'on' : ''}" id="season" title="Ricette con frutta e verdura di ${monthName()}">${ic('leaf')}Di stagione</button>
       </div>
     </div>
     ${tags.length ? `<div class="chips tag-row ${listState.allTags ? 'all' : ''}" id="tags">${tags.map((t, i) => `<button class="chip ${t === listState.tag ? 'on' : ''} ${i >= 8 && t !== listState.tag ? 'more-tag' : ''}" data-tag="${esc(t)}">#${esc(t)}</button>`).join('')}${tags.length > 8 ? `<button class="chip tag-more" aria-expanded="${!!listState.allTags}">${listState.allTags ? 'Meno tag' : `+ altri ${tags.length - 8}`}</button>` : ''}</div>` : ''}
@@ -108,7 +109,7 @@ export function recipesView(el) {
     el.querySelector('#fcount').textContent = nf ? nf : '';
     el.querySelector('#count').textContent = `(${rs.length}${rs.length !== all.length ? ' di ' + all.length : ''})`;
     grid.innerHTML = rs.length ? rs.map(card).join('') : `<div class="empty" style="grid-column:1/-1">Nessuna ricetta corrisponde ai filtri.
-      ${listState.q.trim() ? `<div class="mt"><a class="btn" href="#/import?web=name&q=${encodeURIComponent(listState.q.trim())}">🔎 Cerca “${esc(listState.q.trim())}” sul web</a></div>` : ''}</div>`;
+      ${listState.q.trim() ? `<div class="mt"><a class="btn" href="#/import?web=name&q=${encodeURIComponent(listState.q.trim())}">${ic('search')}Cerca “${esc(listState.q.trim())}” sul web</a></div>` : ''}</div>`;
     hydrateImages(grid);
   };
   draw();
@@ -157,15 +158,15 @@ function firstGrapheme(s) {
 function card(r) {
   const t = totalTime(r);
   return `<a class="rcard" href="#/r/${r.id}">
-    <div class="thumb ${recipeTint(r)}">${thumbFace(r)}${imgTag(r.image)}${r.favorite ? '<span class="fav">★</span>' : ''}</div>
+    <div class="thumb ${recipeTint(r)}">${thumbFace(r)}${imgTag(r.image)}${r.favorite ? '<span class="fav">' + ic('star-fill') + '</span>' : ''}</div>
     <div class="body">
       <div class="title">${esc(r.title || 'Senza titolo')}</div>
       <div class="meta">
-        ${t ? `<span>⏱ ${minToText(t)}</span>` : ''}
-        ${r.rating ? `<span>${'★'.repeat(r.rating)}</span>` : ''}
+        ${t ? `<span>${ic('clock')}${minToText(t)}</span>` : ''}
+        ${r.rating ? `<span class="rate" aria-label="${r.rating} stelle">${ic('star-fill').repeat(r.rating)}</span>` : ''}
         ${r.category ? `<span>${esc(r.category)}</span>` : ''}
-        ${(() => { const k = recipeKcal(r); return k.kcal ? `<span title="${k.estimated ? 'Stima dagli ingredienti' : 'Calorie a porzione'}">🔥 ${k.estimated ? '≈' : ''}${k.kcal} kcal</span>` : ''; })()}
-        ${seasonInfo(r).seasonal ? '<span class="season" title="Di stagione">🌿</span>' : ''}
+        ${(() => { const k = recipeKcal(r); return k.kcal ? `<span title="${k.estimated ? 'Stima dagli ingredienti' : 'Calorie a porzione'}">${ic('flame')}${k.estimated ? '≈' : ''}${k.kcal} kcal</span>` : ''; })()}
+        ${seasonInfo(r).seasonal ? '<span class="season" title="Di stagione" aria-label="Di stagione">' + ic('leaf') + '</span>' : ''}
       </div>
     </div></a>`;
 }
@@ -207,7 +208,7 @@ const detailState = { id: null, servings: null, done: new Set(), stepsDone: new 
 
 export function recipeView(el, id) {
   const r = store.get('recipes', id);
-  if (!r) { el.innerHTML = '<div class="empty"><span class="big">🤷</span>Ricetta non trovata. <a href="#/">Torna all’elenco</a></div>'; return; }
+  if (!r) { el.innerHTML = '<div class="empty"><span class="big">' + ic('help') + '</span>Ricetta non trovata. <a href="#/">Torna all’elenco</a></div>'; return; }
   if (detailState.id !== id) Object.assign(detailState, { id, servings: r.servings || 4, done: new Set(), stepsDone: new Set() });
   const factor = r.servings ? detailState.servings / r.servings : 1;
   const S = prepareHave(store.state.data.prefs.staples.map((name) => ({ name })));
@@ -234,24 +235,24 @@ export function recipeView(el, id) {
 
   el.innerHTML = `
     <div class="page-head no-print">
-      ${backButton('#/', '← Ricette')}
+      ${backButton('#/', ic('arrow-left') + 'Ricette')}
       <span class="grow"></span>
-      <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>👨‍🍳 Inizia a cucinare</button>
+      <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>${ic('chef')}Inizia a cucinare</button>
       <a class="btn" href="#/edit/${r.id}">Modifica</a>
       <button class="btn icon" data-act="more" aria-label="Altre azioni">⋯</button>
     </div>
     <div class="detail-hero">
       <div class="photo ${r.image ? '' : `no-photo ${recipeTint(r)}`}">${thumbFace(r)}${imgTag(r.image, r.title)}
-        ${r.image ? '' : '<label class="photo-add no-print">📷 Aggiungi una foto<input type="file" accept="image/*" id="photo-in" hidden></label>'}</div>
+        ${r.image ? '' : '<label class="photo-add no-print">' + ic('camera') + 'Aggiungi una foto<input type="file" accept="image/*" id="photo-in" hidden></label>'}</div>
       <div>
         <h1>${esc(r.title || 'Senza titolo')}</h1>
         <div class="row no-print">
-          <span class="stars" id="stars">${[1, 2, 3, 4, 5].map((v) => `<button data-star="${v}" class="${v <= (r.rating || 0) ? 'on' : ''}" aria-label="${v === 1 ? '1 stella' : `${v} stelle`}" aria-pressed="${v === (r.rating || 0)}">${v <= (r.rating || 0) ? '★' : '☆'}</button>`).join('')}</span>
-          <button class="btn sm ${r.favorite ? 'on' : ''}" data-act="fav">${r.favorite ? '♥ Preferita' : '♡ Preferita'}</button>
+          <span class="stars" id="stars">${[1, 2, 3, 4, 5].map((v) => `<button data-star="${v}" class="${v <= (r.rating || 0) ? 'on' : ''}" aria-label="${v === 1 ? '1 stella' : `${v} stelle`}" aria-pressed="${v === (r.rating || 0)}">${ic(v <= (r.rating || 0) ? 'star-fill' : 'star')}</button>`).join('')}</span>
+          <button class="btn sm ${r.favorite ? 'on' : ''}" data-act="fav">${ic(r.favorite ? 'heart-fill' : 'heart')}Preferita</button>
         </div>
         ${r.description ? `<p>${esc(r.description)}</p>` : ''}
         <p class="facts-line">
-          ${t ? `<span>⏱ ${minToText(t)}</span>` : ''}
+          ${t ? `<span>${ic('clock')}${minToText(t)}</span>` : ''}
           ${r.difficulty ? `<span>${esc(r.difficulty[0].toUpperCase() + r.difficulty.slice(1))}</span>` : ''}
           ${r.calories ? `<span>${r.calories} kcal a porzione</span>`
             : est.perServing ? `<button class="linkbtn kcal-btn" data-act="kcal" aria-label="Circa ${est.perServing} kcal a porzione: come è calcolata">≈ ${est.perServing} kcal${est.coverage < 0.6 ? ' ?' : ''} ⓘ</button>` : ''}
@@ -259,12 +260,12 @@ export function recipeView(el, id) {
         <details class="rinfo">
           <summary>Dettagli${[r.category, r.cuisine].filter(Boolean).length ? `<span class="muted"> · ${esc([r.category, r.cuisine].filter(Boolean).join(' · '))}</span>` : ''}</summary>
           ${(r.tags || []).length ? `<div class="chips">${r.tags.map((x) => `<span class="chip">#${esc(x)}</span>`).join('')}</div>` : ''}
-          ${si.inSeason.length ? `<p class="season-note ${si.seasonal ? '' : 'part'}">🌿 <b>${si.seasonal ? 'Di stagione' : 'In parte di stagione'}</b> a ${monthName()}: ${esc(si.inSeason.join(', '))}${si.outSeason.length ? `<br><span class="muted">Fuori stagione: ${esc(si.outSeason.join(', '))}</span>` : ''}</p>`
-            : si.outSeason.length ? `<p class="season-note part">🍂 Fuori stagione a ${monthName()}: ${esc(si.outSeason.join(', '))}</p>` : ''}
+          ${si.inSeason.length ? `<p class="season-note ${si.seasonal ? '' : 'part'}">${ic('leaf')}<b>${si.seasonal ? 'Di stagione' : 'In parte di stagione'}</b> a ${monthName()}: ${esc(si.inSeason.join(', '))}${si.outSeason.length ? `<br><span class="muted">Fuori stagione: ${esc(si.outSeason.join(', '))}</span>` : ''}</p>`
+            : si.outSeason.length ? `<p class="season-note part">${ic('leaf')}Fuori stagione a ${monthName()}: ${esc(si.outSeason.join(', '))}</p>` : ''}
           ${r.prepTime || r.cookTime ? `<p class="small mt">${[r.prepTime && `Preparazione ${minToText(r.prepTime)}`, r.cookTime && `cottura ${minToText(r.cookTime)}`].filter(Boolean).join(', ')}.</p>` : ''}
           <p class="small muted mt">
             ${r.cookedCount ? `Cucinata ${r.cookedCount} ${r.cookedCount === 1 ? 'volta' : 'volte'}, l’ultima il ${fmtDate(r.lastCooked)}.` : 'Non ancora cucinata.'}
-            <button class="btn sm ghost no-print" data-act="cooked">✓ L’ho cucinata</button>
+            <button class="btn sm ghost no-print" data-act="cooked">${ic('check')}L’ho cucinata</button>
             ${r.source ? `<br>Fonte: <a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">${esc(shortUrl(r.source))}</a>` : ''}
           </p>
         </details>
@@ -285,7 +286,7 @@ export function recipeView(el, id) {
       </section>
     </div>
     <div class="cook-bar no-print">
-      <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>👨‍🍳 Inizia a cucinare</button>
+      <button class="btn primary" data-act="cook" ${r.steps.length ? '' : 'disabled'}>${ic('chef')}Inizia a cucinare</button>
       <button class="btn" data-act="shop">Aggiungi alla spesa</button>
     </div>`;
   hydrateImages(el);
@@ -295,7 +296,7 @@ export function recipeView(el, id) {
     try {
       r.image = await storePhoto(f);
       store.upsert('recipes', r);
-      toast('Foto aggiunta 📷');
+      toast('Foto aggiunta');
       rerender();
     } catch (err) { console.error(err); toast('Impossibile leggere la foto'); }
   });
@@ -322,7 +323,7 @@ export function recipeView(el, id) {
     });
     else if (b.dataset.act === 'shop') {
       const { added, skipped } = addToShopping(r.ingredients, { recipe: r, factor });
-      toast(added ? `${added} ${added === 1 ? 'ingrediente aggiunto' : 'ingredienti aggiunti'} alla spesa${skipped ? ` (${skipped} già in casa)` : ''}` : 'Hai già tutto in casa! 🎉');
+      toast(added ? `${added} ${added === 1 ? 'ingrediente aggiunto' : 'ingredienti aggiunti'} alla spesa${skipped ? ` (${skipped} già in casa)` : ''}` : 'Hai già tutto in casa!');
     } else if (b.dataset.act === 'more') moreMenu(r, factor);
     else if (b.dataset.act === 'kcal') kcalDialog(r);
   });
@@ -333,11 +334,11 @@ export function kcalDialog(r) {
   const e = estimateKcal(r);
   const sv = Math.max(1, r.servings || 4);
   openModal(`
-    <header><h2>🔥 Calorie stimate</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+    <header><h2>Calorie stimate</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
     <div class="mbody stack">
       <div class="kcal-big"><b>≈ ${e.perServing} kcal</b><span class="muted small">a porzione · ${e.total} kcal in tutto per ${sv} ${sv === 1 ? 'porzione' : 'porzioni'}</span></div>
-      <table class="kcal-table">${e.items.map((x) => `<tr class="${x.known ? '' : 'unk'}"><td>${esc(x.line)}</td><td>${x.known ? (x.kcal ? Math.round(x.kcal) + ' kcal' : '—') : '❓'}</td></tr>`).join('')}</table>
-      ${e.unknown.length ? `<p class="small" style="margin:0">❓ <b>Non conteggiati</b> (ingrediente non in tabella o quantità non chiara): la stima è ${e.coverage >= 0.6 ? 'probabilmente un po’ più bassa del reale' : '<b>poco affidabile</b>'}.</p>` : ''}
+      <table class="kcal-table">${e.items.map((x) => `<tr class="${x.known ? '' : 'unk'}"><td>${esc(x.line)}</td><td>${x.known ? (x.kcal ? Math.round(x.kcal) + ' kcal' : '—') : '?'}</td></tr>`).join('')}</table>
+      ${e.unknown.length ? `<p class="small" style="margin:0">${ic('help')} <b>Non conteggiati</b> (ingrediente non in tabella o quantità non chiara): la stima è ${e.coverage >= 0.6 ? 'probabilmente un po’ più bassa del reale' : '<b>poco affidabile</b>'}.</p>` : ''}
       <p class="small muted" style="margin:0">Valori medi da tabelle nutrizionali; per i pesci interi e i molluschi si considera il peso con lische e gusci, per l’olio di frittura solo quello assorbito. Se conosci il valore esatto, inseriscilo in <b>Modifica → Calorie</b>: avrà la precedenza.</p>
     </div>`);
 }
@@ -346,15 +347,15 @@ function shortUrl(u) { try { const x = new URL(u); return x.hostname.replace(/^w
 
 async function moreMenu(r, factor) {
   const m = openModal(`
-    <header><h2>${esc(r.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+    <header><h2>${esc(r.title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
     <div class="mbody"><ul class="pick-list">
-      <li><button data-m="plan">📅 Aggiungi al menu della settimana</button></li>
-      <li><button data-m="event">🎉 Aggiungi a un evento</button></li>
-      <li><button data-m="wa">💬 Invia su WhatsApp</button></li>
-      <li><button data-m="share">📤 Condividi / copia testo</button></li>
-      <li><button data-m="print">🖨️ Stampa</button></li>
-      <li><button data-m="dup">📄 Duplica</button></li>
-      <li><button data-m="del" style="color:var(--danger)">🗑️ Elimina</button></li>
+      <li><button data-m="plan">${ic('calendar')}Aggiungi al menu della settimana</button></li>
+      <li><button data-m="event">${ic('sparkles')}Aggiungi a un evento</button></li>
+      <li><button data-m="wa">${ic('chat')}Invia su WhatsApp</button></li>
+      <li><button data-m="share">${ic('share')}Condividi / copia testo</button></li>
+      <li><button data-m="print">${ic('printer')}Stampa</button></li>
+      <li><button data-m="dup">${ic('copy')}Duplica</button></li>
+      <li><button data-m="del" style="color:var(--danger)">${ic('trash')}Elimina</button></li>
     </ul></div>`);
   m.el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]');
@@ -420,12 +421,12 @@ export function editView(el, id) {
 
   el.innerHTML = `
     <div class="page-head">
-      <a class="btn ghost" href="${isNew ? cancelHref : '#/r/' + r.id}">← Annulla</a>
+      <a class="btn ghost" href="${isNew ? cancelHref : '#/r/' + r.id}">${ic('arrow-left')}Annulla</a>
       <h1>${isNew ? 'Nuova ricetta' : 'Modifica ricetta'}</h1>
       <button class="btn primary" data-act="save">Salva</button>
     </div>
     ${fromImport ? `<div class="card mb" style="background:var(--ok-soft);border-color:transparent">Ricetta importata: controlla i campi e premi <b>Salva</b>.${r._partial ? ' <br><b>Attenzione:</b> la pagina non conteneva dati strutturati, il riconoscimento potrebbe essere impreciso.' : ''}</div>` : ''}
-    ${dup ? `<div class="card mb" style="background:var(--warn-soft);border-color:transparent">⚠️ Hai già una ricetta importata dallo stesso link: <a href="#/r/${dup.id}">${esc(dup.title)}</a></div>` : ''}
+    ${dup ? `<div class="card mb" style="background:var(--warn-soft);border-color:transparent">${ic('alert')} Hai già una ricetta importata dallo stesso link: <a href="#/r/${dup.id}">${esc(dup.title)}</a></div>` : ''}
     <form id="form" class="stack" autocomplete="off" novalidate>
       <div class="card stack">
         <label class="field"><span>Titolo *</span><input type="text" name="title" required value="${esc(r.title)}" placeholder="Es. Spaghetti alla carbonara"></label>
@@ -458,7 +459,7 @@ export function editView(el, id) {
       </div>
       <div class="card stack">
         <label class="field"><span>Foto (link a un’immagine)</span><input type="url" name="image" value="${esc(r.image?.startsWith('gh:') ? '' : r.image)}" placeholder="https://…"></label>
-        <div class="row"><label class="btn">📷 Scatta o scegli una foto<input type="file" accept="image/*" id="photo" hidden></label>
+        <div class="row"><label class="btn">${ic('camera')}Scatta o scegli una foto<input type="file" accept="image/*" id="photo" hidden></label>
           <span class="muted small" id="photo-info">${r.image?.startsWith('gh:') ? 'Foto personale salvata' : ''}</span>
           ${r.image ? '<button type="button" class="btn sm ghost danger" data-act="nophoto">Rimuovi foto</button>' : ''}</div>
         <div id="photo-prev" style="max-width:260px;border-radius:12px;overflow:hidden">${imgTag(r.image)}</div>
@@ -468,7 +469,7 @@ export function editView(el, id) {
         <button class="btn primary" type="submit">Salva ricetta</button>
         <a class="btn" href="${isNew ? cancelHref : '#/r/' + r.id}">Annulla</a>
         <span class="grow"></span>
-        ${isNew ? '' : '<button type="button" class="btn danger" data-act="del">🗑️ Elimina</button>'}
+        ${isNew ? '' : '<button type="button" class="btn danger" data-act="del">' + ic('trash') + 'Elimina</button>'}
       </div>
     </form>`;
   hydrateImages(el);
@@ -499,7 +500,7 @@ export function editView(el, id) {
     form.title.classList.toggle('invalid', !!other);
     dupBox.hidden = !other;
     if (other) {
-      dupBox.innerHTML = `⚠️ Hai già una ricetta chiamata <a href="#/r/${other.id}">${esc(other.title)}</a>. Per salvare questa scegli un nome diverso, ad esempio <button type="button" class="linklike" data-suggest>${esc(uniqueTitle(form.title.value.trim(), r.id))}</button>.`;
+      dupBox.innerHTML = `${ic('alert')} Hai già una ricetta chiamata <a href="#/r/${other.id}">${esc(other.title)}</a>. Per salvare questa scegli un nome diverso, ad esempio <button type="button" class="linklike" data-suggest>${esc(uniqueTitle(form.title.value.trim(), r.id))}</button>.`;
     }
     return other;
   };
@@ -528,14 +529,14 @@ export function editView(el, id) {
   const askDuplicate = (other, out) => {
     const alt = uniqueTitle(out.title, r.id);
     const m = openModal(`
-      <header><h2>Nome già usato</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>Nome già usato</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <div class="mbody stack">
         <p style="margin:0">Nel ricettario c’è già <b>${esc(other.title)}</b>${other.category ? ` (${esc(other.category)})` : ''}. Due ricette non possono avere lo stesso nome.</p>
         <ul class="pick-list">
-          <li><button data-c="rename">✍️ Salva come “${esc(alt)}”</button></li>
-          <li><button data-c="edit">🔤 Scegli un altro nome</button></li>
-          ${isNew ? `<li><button data-c="replace">♻️ Sostituisci la ricetta esistente<span class="small muted">Mantiene voti, preferita e volte cucinata</span></button></li>` : ''}
-          <li><button data-c="open">${forDish ? '🍽️ Usa la ricetta esistente nel menu' : '📖 Apri la ricetta esistente'}</button></li>
+          <li><button data-c="rename">${ic('pencil')}Salva come “${esc(alt)}”</button></li>
+          <li><button data-c="edit">${ic('type')}Scegli un altro nome</button></li>
+          ${isNew ? `<li><button data-c="replace">${ic('repeat')}Sostituisci la ricetta esistente<span class="small muted">Mantiene voti, preferita e volte cucinata</span></button></li>` : ''}
+          <li><button data-c="open">${forDish ? ic('plate') + 'Usa la ricetta esistente nel menu' : ic('book') + 'Apri la ricetta esistente'}</button></li>
         </ul>
       </div>`);
     m.el.addEventListener('click', (e) => {
@@ -617,10 +618,10 @@ export function importView(el, params = {}) {
   }
 
   el.innerHTML = `
-    <div class="page-head">${backButton('#/', '← Ricette')}<h1>${getBack()?.dish ? 'Ricetta per il menu' : 'Aggiungi ricetta'}</h1></div>
+    <div class="page-head">${backButton('#/', ic('arrow-left') + 'Ricette')}<h1>${getBack()?.dish ? 'Ricetta per il menu' : 'Aggiungi ricetta'}</h1></div>
     <div class="import-top">
       <div class="tabs tabs-3" role="tablist" aria-label="Come aggiungere la ricetta">
-        ${[['paste', '📋 Incolla testo'], ['url', '🔗 Da un link'], ['web', '🔎 Cerca sul web']].map(([k, l]) =>
+        ${[['paste', ic('clipboard') + 'Incolla testo'], ['url', ic('link') + 'Da un link'], ['web', ic('search') + 'Cerca sul web']].map(([k, l]) =>
           `<button role="tab" id="tab-${k}" aria-controls="tab" data-tab="${k}" aria-selected="${importState.tab === k}" class="${importState.tab === k ? 'on' : ''}">${l}</button>`).join('')}
       </div>
       <a class="btn" href="#/new" data-manual>Scrivi a mano</a>
@@ -697,11 +698,11 @@ export function importView(el, params = {}) {
         } catch (e) {
           console.warn('Importazione non riuscita', e.url, e.details);
           status.className = 'import-status err';
-          status.innerHTML = `<b>❌ ${esc(e.message)}</b>
+          status.innerHTML = `<b>${ic('alert')} ${esc(e.message)}</b>
             <div class="small muted">Link usato: <span class="mono">${esc(e.url || url)}</span></div>
             ${e.details?.length ? `<details class="small"><summary>Dettagli tecnici</summary><ul>${e.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></details>` : ''}
             <div class="row">
-              <button class="btn sm primary" data-act="retry">🔄 Riprova</button>
+              <button class="btn sm primary" data-act="retry">${ic('refresh')}Riprova</button>
               ${importState.alt ? '<button class="btn sm" data-act="usealt">Usa il testo condiviso</button>' : ''}
               <button class="btn sm" data-act="topaste">Incolla il testo</button>
             </div>

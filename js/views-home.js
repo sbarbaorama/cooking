@@ -11,6 +11,7 @@ import { isConfigured, sync, testConnection, guessDevice, NET_ERROR } from './gi
 import { loadSamples } from './views.js';
 import { appVersion, checkForUpdate, forceUpdate } from './version.js';
 import { switchTabs } from './events.js';
+import { ic } from './icons.js';
 
 const fresh = (el) => { const n = el.cloneNode(false); el.replaceWith(n); return n; };
 const daysTo = (d) => (d ? Math.round((new Date(d + 'T00:00') - new Date(isoDate(new Date()) + 'T00:00')) / 86400000) : null);
@@ -30,9 +31,9 @@ export function pantryView(el) {
   el.innerHTML = `
     <div class="page-head"><h1>Dispensa</h1></div>
     <div class="tabs tabs-3" role="tablist" aria-label="Dispensa">
-      <button data-tab="cook" class="${pantryState.tab === 'cook' ? 'on' : ''}">🍳 Cosa cucino?</button>
-      <button data-tab="pantry" class="${pantryState.tab === 'pantry' ? 'on' : ''}">🥫 In dispensa <span class="tab-n">${pantry.length}</span></button>
-      <button data-tab="staples" class="${pantryState.tab === 'staples' ? 'on' : ''}">🧂 Sempre in casa</button>
+      <button data-tab="cook" class="${pantryState.tab === 'cook' ? 'on' : ''}">${ic('chef')}Cosa cucino?</button>
+      <button data-tab="pantry" class="${pantryState.tab === 'pantry' ? 'on' : ''}">${ic('jar')}In dispensa <span class="tab-n">${pantry.length}</span></button>
+      <button data-tab="staples" class="${pantryState.tab === 'staples' ? 'on' : ''}">${ic('home')}Sempre in casa</button>
     </div>
     <div id="tab"></div>`;
   el.querySelector('.tabs').addEventListener('click', (e) => {
@@ -58,7 +59,7 @@ function cookTab(tab, root) {
         <div class="chips">${names.map((n) => {
           const p = pantry.find((x) => x.name === n);
           const exp = p && isExpiring(p);
-          return `<button class="chip ${pantryState.required.has(n) ? 'on' : exp ? 'warn' : ''}" data-req="${esc(n)}">${exp ? '⏰ ' : ''}${esc(n)}${pantryState.extras.includes(n) ? ` <span class="x" data-rmextra="${esc(n)}">×</span>` : ''}</button>`;
+          return `<button class="chip ${pantryState.required.has(n) ? 'on' : exp ? 'warn' : ''}" data-req="${esc(n)}">${exp ? ic('alarm') : ''}${esc(n)}${pantryState.extras.includes(n) ? ` <span class="x" data-rmextra="${esc(n)}">×</span>` : ''}</button>`;
         }).join('')}</div></div>`
         : ''}
       <div class="row small"><span class="muted">Mostra ricette con</span>
@@ -67,7 +68,7 @@ function cookTab(tab, root) {
         </select></div>
     </div>
     <div class="section-title"><h2>Ricette suggerite</h2><span class="muted small" id="nres"></span>
-      ${names.length ? `<a class="btn sm" href="#/import?web=ing&ing=${encodeURIComponent((pantryState.required.size ? [...pantryState.required] : names.slice(0, 4)).join(','))}" title="Cerca sul web ricette con ${pantryState.required.size ? 'gli ingredienti scelti' : 'alcuni ingredienti della dispensa'}">🔎 Cerca sul web</a>` : ''}</div>
+      ${names.length ? `<a class="btn sm" href="#/import?web=ing&ing=${encodeURIComponent((pantryState.required.size ? [...pantryState.required] : names.slice(0, 4)).join(','))}" title="Cerca sul web ricette con ${pantryState.required.size ? 'gli ingredienti scelti' : 'alcuni ingredienti della dispensa'}">${ic('search')}Cerca sul web</a>` : ''}</div>
     <div id="res"></div>`;
 
   const res = tab.querySelector('#res');
@@ -77,8 +78,8 @@ function cookTab(tab, root) {
   tab.querySelector('#nres').textContent = results.length ? `${results.length} trovate` : '';
 
   if (!recipes.length) res.innerHTML = '<div class="empty">Non hai ancora ricette salvate. <a href="#/import">Aggiungine una</a>.</div>';
-  else if (!have.length) res.innerHTML = '<div class="empty"><span class="big">🥕</span>Dimmi cosa hai in casa e ti suggerisco cosa cucinare: scrivilo qui sopra, oppure aggiungilo nella scheda <b>In dispensa</b>.</div>';
-  else if (!results.length) res.innerHTML = '<div class="empty"><span class="big">🤔</span>Nessuna ricetta corrisponde. Prova ad allargare il filtro o ad aggiungere ingredienti.</div>';
+  else if (!have.length) res.innerHTML = '<div class="empty"><span class="big">' + ic('jar') + '</span>Dimmi cosa hai in casa e ti suggerisco cosa cucinare: scrivilo qui sopra, oppure aggiungilo nella scheda <b>In dispensa</b>.</div>';
+  else if (!results.length) res.innerHTML = '<div class="empty"><span class="big">' + ic('help') + '</span>Nessuna ricetta corrisponde. Prova ad allargare il filtro o ad aggiungere ingredienti.</div>';
   else {
     res.innerHTML = results.slice(0, 60).map((x) => {
       const pct = Math.round(x.score * 100);
@@ -90,11 +91,11 @@ function cookTab(tab, root) {
           <div style="font-weight:650">${esc(x.recipe.title)}</div>
           <div class="meter ${pct < 50 ? 'low' : pct < 100 ? 'mid' : ''}"><div style="width:${pct}%"></div></div>
           <div class="small muted">Hai ${x.have} di ${x.have + x.missing} ingredienti${miss.length ? ` · manca: <span style="color:var(--danger)">${esc(miss.slice(0, 5).join(', '))}${miss.length > 5 ? '…' : ''}</span>` : ' · <b style="color:var(--ok)">hai tutto!</b>'}</div>
-          ${exp.length ? `<div class="small" style="color:var(--warn)">⏰ Usa ${esc(exp.join(', '))} in scadenza</div>` : ''}
+          ${exp.length ? `<div class="small" style="color:var(--warn)">${ic('alarm')} Usa ${esc(exp.join(', '))} in scadenza</div>` : ''}
         </div></a>
         <div class="row" style="flex-direction:column;align-items:flex-end;gap:4px">
           <span class="pct">${pct}%</span>
-          ${miss.length ? `<button class="btn sm" data-shop="${x.recipe.id}" title="Aggiungi i mancanti alla spesa">🛒</button>` : ''}
+          ${miss.length ? `<button class="btn sm" data-shop="${x.recipe.id}" title="Aggiungi i mancanti alla spesa" aria-label="Aggiungi i mancanti alla spesa">${ic('cart')}</button>` : ''}
         </div>
       </div>`;
     }).join('');
@@ -138,7 +139,7 @@ function pantryTab(tab, root) {
       <div class="add-row"><input type="text" id="add" placeholder="Es. uova, latte, zucchine" aria-label="Cosa hai in casa (più cose separate da virgola)"><button class="btn primary" data-act="add">Aggiungi</button></div>
       ${common.length ? `<div><div class="small muted" style="margin-bottom:6px">Aggiunta rapida:</div><div class="chips">${common.slice(0, 18).map((c) => `<button class="chip" data-quick="${esc(c)}">＋ ${esc(c)}</button>`).join('')}</div></div>` : ''}
     </div>
-    ${expiring.length ? `<div class="card mt" style="background:var(--warn-soft);border-color:transparent">⏰ <b>In scadenza:</b> ${expiring.map((p) => `${esc(p.name)} (${expiryText(p.expiry)})`).join(', ')}.
+    ${expiring.length ? `<div class="card mt" style="background:var(--warn-soft);border-color:transparent">${ic('alarm')} <b>In scadenza:</b> ${expiring.map((p) => `${esc(p.name)} (${expiryText(p.expiry)})`).join(', ')}.
       <a href="#/pantry" data-gotocook>Vedi cosa cucinare</a></div>` : ''}
     ${items.length ? AISLE_ORDER.filter((a) => groups[a]).map((a) => `
       <div class="shop-group"><h3>${esc(a)}</h3>
@@ -146,9 +147,9 @@ function pantryTab(tab, root) {
           <div class="shop-item" data-id="${p.id}">
             <div class="txt">${esc(p.name)}${p.expiry ? ` <span class="chip ${isExpiring(p) ? 'warn' : ''}" style="font-size:.74rem;padding:1px 8px">${expiryText(p.expiry)}</span>` : ''}</div>
             <input type="date" value="${esc(p.expiry || '')}" data-exp title="Scadenza (facoltativa)" style="width:auto;min-height:34px;padding:4px 6px;font-size:.85rem">
-            <button class="btn sm ghost" data-del title="Rimuovi">✕</button>
+            <button class="btn sm ghost" data-del title="Rimuovi" aria-label="Rimuovi">${ic('x')}</button>
           </div>`).join('')}
-      </div>`).join('') : '<div class="empty"><span class="big">🥫</span>La dispensa è vuota.</div>'}
+      </div>`).join('') : '<div class="empty"><span class="big">' + ic('jar') + '</span>La dispensa è vuota.</div>'}
     ${items.length ? '<div class="row mt"><button class="btn sm danger" data-act="clear">Svuota dispensa</button></div>' : ''}`;
 
   const add = (vals) => {
@@ -311,7 +312,7 @@ export function shoppingView(el) {
       <div class="add-row"><input type="text" id="add" placeholder="Aggiungi un prodotto" aria-label="Aggiungi un prodotto alla lista" autocomplete="off" enterkeyhint="done"><button class="btn primary" data-act="add">Aggiungi</button></div>
       ${quick.length ? `<div class="chips quick-chips" aria-label="Aggiungi al volo">${quick.map((n) => `<button class="chip quick" data-quick="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div>` : ''}
     </div>
-    ${shown.length ? list : `<div class="empty"><span class="big">🛒</span>${done.length ? 'Hai preso tutto! 🎉' : 'La lista è vuota.'}${done.length ? '' : '<div class="row mt" style="justify-content:center"><button class="btn sm" data-act="fromplan">Dal menu della settimana</button><button class="btn sm" data-act="fromrecipe">Da una ricetta</button></div>'}</div>`}
+    ${shown.length ? list : `<div class="empty"><span class="big">${ic('cart')}</span>${done.length ? 'Hai preso tutto!' : 'La lista è vuota.'}${done.length ? '' : '<div class="row mt" style="justify-content:center"><button class="btn sm" data-act="fromplan">Dal menu della settimana</button><button class="btn sm" data-act="fromrecipe">Da una ricetta</button></div>'}</div>`}
     ${done.length ? `<section class="shop-done"><h2>Nel carrello <span class="muted">(${done.length})</span></h2>
         <div class="row"><button class="btn sm" data-act="topantry">Sposta in dispensa</button><button class="btn sm ghost" data-act="cleardone">Togli dalla lista</button></div>
         <div class="shop-group">${done.map(row).join('')}</div></section>` : ''}`;
@@ -392,15 +393,15 @@ async function addFromRecipe(redraw) {
 /** Azioni secondarie della lista: aggiunte in blocco, invio e pulizia. */
 function shopMoreMenu(items, todo, wa, redraw) {
   const m = openModal(`
-    <header><h2>Lista della spesa</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+    <header><h2>Lista della spesa</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
     <div class="mbody"><ul class="pick-list">
-      <li><button data-m="fromplan">📅 Aggiungi dal menu della settimana</button></li>
-      <li><button data-m="fromrecipe">📖 Aggiungi gli ingredienti di una ricetta</button></li>
-      ${todo.length && wa.phone ? '<li><button data-m="wa-any">💬 Invia a un altro contatto o gruppo</button></li>' : ''}
-      ${todo.length ? '<li><button data-m="copy">📋 Copia la lista</button></li>' : ''}
-      ${todo.length && navigator.share ? '<li><button data-m="share">📤 Condividi con altre app</button></li>' : ''}
-      ${wa.phone ? '' : '<li><button data-m="wa-set">⭐ Imposta un contatto WhatsApp preferito</button></li>'}
-      ${items.length ? '<li><button data-m="clearall" style="color:var(--danger)">🗑️ Svuota tutta la lista</button></li>' : ''}
+      <li><button data-m="fromplan">${ic('calendar')}Aggiungi dal menu della settimana</button></li>
+      <li><button data-m="fromrecipe">${ic('book')}Aggiungi gli ingredienti di una ricetta</button></li>
+      ${todo.length && wa.phone ? '<li><button data-m="wa-any">' + ic('chat') + 'Invia a un altro contatto o gruppo</button></li>' : ''}
+      ${todo.length ? '<li><button data-m="copy">' + ic('clipboard') + 'Copia la lista</button></li>' : ''}
+      ${todo.length && navigator.share ? '<li><button data-m="share">' + ic('share') + 'Condividi con altre app</button></li>' : ''}
+      ${wa.phone ? '' : '<li><button data-m="wa-set">' + ic('star') + 'Imposta un contatto WhatsApp preferito</button></li>'}
+      ${items.length ? '<li><button data-m="clearall" style="color:var(--danger)">' + ic('trash') + 'Svuota tutta la lista</button></li>' : ''}
     </ul></div>`);
   m.el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]');
@@ -462,7 +463,6 @@ async function shopFromWeek(weekStart) {
 const MEALS = [['pranzo', 'Pranzo'], ['cena', 'Cena']];
 const planState = { week: startOfWeek(new Date()), scrolled: false };
 const planPrefs = () => ({ meals: 'both', style: 'varieta', ...(store.state.settings.planPrefs || {}) });
-const MAIN_ICON = { pasta: '🍝', carne: '🥩', pesce: '🐟', veg: '🥦' };
 
 export function planView(el) {
   const ws = planState.week;
@@ -496,7 +496,7 @@ export function planView(el) {
           ${entries.filter((p) => p.date === iso && p.meal === k).map((p) => {
             const r = p.recipeId && store.get('recipes', p.recipeId);
             const name = r ? r.title : (p.title || '?');
-            return `<div class="plan-item" data-id="${p.id}" draggable="true">${r ? `<a href="#/r/${r.id}" draggable="false">${miniTile(r)}${esc(r.title)}</a>` : `<span class="free">${esc(name)}</span>`}${r ? `<button data-swap title="Proponi un altro piatto" aria-label="Cambia ${esc(name)} con un altro piatto">↻</button>` : ''}<button data-del title="Togli dal menu" aria-label="Togli ${esc(name)} dal menu">✕</button><button class="pi-more" data-pmore aria-label="Azioni per ${esc(name)}">⋯</button></div>`;
+            return `<div class="plan-item" data-id="${p.id}" draggable="true">${r ? `<a href="#/r/${r.id}" draggable="false">${miniTile(r)}${esc(r.title)}</a>` : `<span class="free">${esc(name)}</span>`}${r ? `<button data-swap title="Proponi un altro piatto" aria-label="Cambia ${esc(name)} con un altro piatto">${ic('refresh')}</button>` : ''}<button data-del title="Togli dal menu" aria-label="Togli ${esc(name)} dal menu">${ic('x')}</button><button class="pi-more" data-pmore aria-label="Azioni per ${esc(name)}">⋯</button></div>`;
           }).join('')}
           <button class="add-slot" data-add="${iso}|${k}" aria-label="Aggiungi ${label.toLowerCase()} di ${DAY_NAMES[i].toLowerCase()}">＋ Aggiungi</button></div>`).join('')}
       </div>`;
@@ -561,10 +561,10 @@ export function planView(el) {
     if (a === 'shop') await shopFromWeek(ws);
     else if (a === 'more') {
       const m = openModal(`
-        <header><h2>Menu della settimana</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+        <header><h2>Menu della settimana</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
         <div class="mbody"><ul class="pick-list">
-          ${prevEntries.length ? `<li><button data-m="copy-prev">📋 Copia la settimana scorsa (${prevEntries.length} ${prevEntries.length === 1 ? 'pasto' : 'pasti'})</button></li>` : ''}
-          ${entries.length ? '<li><button data-m="clear" style="color:var(--danger)">🗑️ Svuota questa settimana</button></li>' : ''}
+          ${prevEntries.length ? `<li><button data-m="copy-prev">${ic('clipboard')}Copia la settimana scorsa (${prevEntries.length} ${prevEntries.length === 1 ? 'pasto' : 'pasti'})</button></li>` : ''}
+          ${entries.length ? '<li><button data-m="clear" style="color:var(--danger)">' + ic('trash') + 'Svuota questa settimana</button></li>' : ''}
         </ul></div>`);
       const pick = await new Promise((res) => { m.el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-m]'); if (b) { m.close(); res(b.dataset.m); } }); });
       return act(pick);
@@ -591,11 +591,11 @@ function planItemMenu(id, days, entries) {
   const r = p.recipeId && store.get('recipes', p.recipeId);
   const name = r ? r.title : (p.title || '?');
   const m = openModal(`
-    <header><h2>${esc(name)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+    <header><h2>${esc(name)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
     <div class="mbody stack">
       <ul class="pick-list">
-        ${r ? `<li><button data-m="open">📖 Apri la ricetta</button></li><li><button data-m="swap">↻ Proponi un altro piatto</button></li>` : ''}
-        <li><button data-m="del" style="color:var(--danger)">✕ Togli dal menu</button></li>
+        ${r ? `<li><button data-m="open">${ic('book')}Apri la ricetta</button></li><li><button data-m="swap">${ic('refresh')}Proponi un altro piatto</button></li>` : ''}
+        <li><button data-m="del" style="color:var(--danger)">${ic('x')}Togli dal menu</button></li>
       </ul>
       <div><div class="opt-lab">Sposta a</div>
         <div class="row nowrap"><select id="mv-day" aria-label="Giorno">${days.map((d, i) => `<option value="${isoDate(d)}" ${isoDate(d) === p.date ? 'selected' : ''}>${DAY_NAMES[i]} ${d.getDate()}</option>`).join('')}</select>
@@ -635,7 +635,7 @@ function autoFillDialog(days, entries) {
     const free = (meal) => isos.filter((d) => d >= today && !entries.some((p) => p.date === d && p.meal === meal)).length;
     let done = false;
     const m = openModal(`
-      <header><h2>Compila il menu</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>Compila il menu</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
       <div class="mbody stack">
         <div><div class="opt-lab">Quali pasti</div>
           <div class="seg" data-g="meals">
@@ -645,7 +645,7 @@ function autoFillDialog(days, entries) {
         <div><div class="opt-lab">Che tipo di menu</div>
           <div class="style-grid" data-g="style">
             ${Object.entries(STYLES).map(([k, st]) => `<button type="button" data-v="${k}" class="style-opt ${prefs.style === k ? 'on' : ''}" ${counts[k] ? '' : 'disabled'}>
-              <span class="ico">${st.icon}</span><b>${st.label}</b><span class="small muted">${st.hint}</span><span class="cnt">${counts[k]} ${counts[k] === 1 ? 'ricetta' : 'ricette'}</span></button>`).join('')}
+              <span class="ico">${ic(st.icon)}</span><b>${st.label}</b><span class="small muted">${st.hint}</span><span class="cnt">${counts[k]} ${counts[k] === 1 ? 'ricetta' : 'ricette'}</span></button>`).join('')}
           </div></div>
         <p class="small muted" style="margin:0">Riempie solo i pasti vuoti${isos[6] >= today ? (isos[0] < today ? ', da oggi a domenica' : '') : ''}. A pranzo preferisce i primi, a cena i secondi; sceglie ricette ben votate, di stagione e non cucinate di recente, evitando di ripeterle nella settimana.</p>
         <p class="fill-warn small" data-warn role="status" hidden></p>
@@ -709,7 +709,7 @@ function swapMeal(id, entries) {
   if (!r || r.id === item.recipeId) { toast(`Nessun’altra ricetta adatta (${STYLES[style].label})`); return; }
   const prev = { ...item };
   store.upsert('plan', { ...item, recipeId: r.id, servings: r.servings, title: undefined });
-  toast(`${MAIN_ICON[profile(r).main] || ''} ${r.title}`, 5000, { label: 'Annulla', fn: () => { store.upsert('plan', prev); refreshView(); } });
+  toast(r.title, 5000, { label: 'Annulla', fn: () => { store.upsert('plan', prev); refreshView(); } });
 }
 
 /** Finestra "aggiungi questa ricetta al menu". */
@@ -717,7 +717,7 @@ export function planAddDialog(r) {
   const ws = startOfWeek(new Date());
   const days = [...Array(14)].map((_, i) => addDays(ws, i)).filter((d) => isoDate(d) >= isoDate(new Date()));
   const m = openModal(`
-    <header><h2>Aggiungi al menu</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+    <header><h2>Aggiungi al menu</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
     <div class="mbody stack">
       <div><b>${esc(r.title)}</b></div>
       <label class="field"><span>Giorno</span><select id="pd">${days.map((d) => `<option value="${isoDate(d)}">${DAY_NAMES[(d.getDay() + 6) % 7]} ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</option>`).join('')}</select></label>
@@ -727,7 +727,7 @@ export function planAddDialog(r) {
   m.el.querySelector('#pok').onclick = () => {
     store.upsert('plan', { date: m.el.querySelector('#pd').value, meal: m.el.querySelector('#pm').value, recipeId: r.id, servings: r.servings });
     m.close();
-    toast('Aggiunta al menu 📅');
+    toast('Aggiunta al menu');
   };
 }
 
@@ -767,12 +767,12 @@ export function settingsView(el) {
 
   el.innerHTML = `
     <div class="page-head"><h1>Altro</h1></div>
-    ${incoming ? `<div class="card mb" style="background:var(--sea-soft);border-color:transparent">👋 <b>Configurazione ricevuta</b> per il repository <code>${esc(incoming.o)}/${esc(incoming.r)}</code>.
+    ${incoming ? `<div class="card mb" style="background:var(--sea-soft);border-color:transparent">${ic('info')} <b>Configurazione ricevuta</b> per il repository <code>${esc(incoming.o)}/${esc(incoming.r)}</code>.
       Ho già compilato i campi qui sotto: incolla il <b>tuo token</b> GitHub (vedi “Come configurarla” più sotto) e premi <b>Salva</b>.</div>` : ''}
 
     <h2 class="group-h">Famiglia e condivisione</h2>
     <div class="card stack">
-      <h3>👥 Lista condivisa in famiglia</h3>
+      <h3>${ic('users')}Lista condivisa in famiglia</h3>
       <p class="small" style="margin:0">Se anche un’altra persona usa il Ricettario collegato allo <b>stesso repository</b>, ricette, dispensa, menu e lista della spesa restano allineati su entrambi i telefoni: quando uno spunta un prodotto al supermercato, l’altro lo vede dopo pochi secondi.</p>
       ${isConfigured() ? `
       <ol class="small" style="margin:0;padding-left:20px">
@@ -789,7 +789,7 @@ export function settingsView(el) {
     </div>
 
     <div class="card stack" id="wa-card">
-      <h3>💬 WhatsApp</h3>
+      <h3>${ic('chat')}WhatsApp</h3>
       <p class="muted small" style="margin:0">Scegli a chi mandare di solito la lista della spesa: il pulsante WhatsApp aprirà direttamente la sua chat. Per mandarla a un gruppo o a qualcun altro resta disponibile il pulsante “altro contatto”.</p>
       <div class="grid-form">
         <label class="field"><span>Nome</span><input type="text" id="wa-name" value="${esc(wa.name || '')}" placeholder="Es. Marta"></label>
@@ -803,12 +803,12 @@ export function settingsView(el) {
 
     <h2 class="group-h">Dati e sincronizzazione</h2>
     <div class="card stack" id="gh-card">
-      <h3>☁️ Sincronizzazione tra dispositivi</h3>
+      <h3>${ic('cloud')}Sincronizzazione tra dispositivi</h3>
       <p class="muted small" style="margin:0">I dati sono salvati sul dispositivo e, se configuri GitHub, anche in un file <code>${esc(g.path || 'ricettario.json')}</code> nel tuo repository privato: così ritrovi tutto su PC, tablet e telefono.</p>
       <div class="small ${meta.lastError ? '' : 'muted'}" id="ghstatus" style="${meta.lastError ? 'color:var(--danger)' : ''}">
         ${isConfigured() ? `Ultima sincronizzazione: ${fmtDateTime(meta.lastSync)}${meta.dirty ? ' · modifiche locali da inviare' : ''}${meta.lastError ? `<br>Ultimo tentativo non riuscito: ${esc(meta.lastError)}` : ''}` : 'Non ancora collegata: i dati restano solo su questo dispositivo.'}
       </div>
-      ${isConfigured() ? '<div class="row"><button class="btn primary" data-act="sync">🔄 Sincronizza ora</button></div>' : ''}
+      ${isConfigured() ? '<div class="row"><button class="btn primary" data-act="sync">' + ic('refresh') + 'Sincronizza ora</button></div>' : ''}
       <details class="gh-setup" id="gh-setup" ${isConfigured() && !incoming && !meta.lastError ? '' : 'open'}>
       <summary>${isConfigured() ? 'Impostazioni di collegamento a GitHub' : 'Collega GitHub'}</summary>
       <form id="gh" class="grid-form" autocomplete="off">
@@ -841,16 +841,16 @@ export function settingsView(el) {
     </div>
 
     <div class="card stack">
-      <h3>💾 Backup</h3>
+      <h3>${ic('archive')}Backup</h3>
       <div class="row">
-        <button class="btn" data-act="export">⬇️ Esporta tutto (JSON)</button>
-        <label class="btn">⬆️ Importa backup<input type="file" accept=".json,application/json" id="importfile" hidden></label>
-        <button class="btn" data-act="samples">🍝 Aggiungi ricette di esempio</button>
+        <button class="btn" data-act="export">${ic('download')}Esporta tutto (JSON)</button>
+        <label class="btn">${ic('upload')}Importa backup<input type="file" accept=".json,application/json" id="importfile" hidden></label>
+        <button class="btn" data-act="samples">${ic('book')}Aggiungi ricette di esempio</button>
       </div>
       <p class="small muted" style="margin:0">L’importazione unisce i dati del file a quelli esistenti (non cancella nulla).</p>
     </div>
     <div class="card stack">
-      <h3>📊 Statistiche</h3>
+      <h3>${ic('chart')}Statistiche</h3>
       <div class="kpis">
         <div class="kpi"><b>${recipes.length}</b><span class="small muted">ricette</span></div>
         <div class="kpi"><b>${recipes.filter((r) => r.favorite).length}</b><span class="small muted">preferite</span></div>
@@ -863,23 +863,23 @@ export function settingsView(el) {
 
     <h2 class="group-h">App</h2>
     <div class="card stack" id="ver-card">
-      <h3>📱 App e aspetto</h3>
+      <h3>${ic('phone')}App e aspetto</h3>
       <div class="ver-box">
         <div><span class="small muted">Versione installata</span><b id="ver-num">…</b></div>
         <div class="row">
-          <button class="btn" data-act="ver-check">🔄 Controlla aggiornamenti</button>
+          <button class="btn" data-act="ver-check">${ic('refresh')}Controlla aggiornamenti</button>
           <button class="btn ghost" data-act="ver-force" title="Riscarica l’app dal server">Forza aggiornamento</button>
         </div>
       </div>
       <p class="small muted" style="margin:0">L’app si aggiorna da sola: quando pubblichi una versione nuova compare l’avviso <b>Aggiorna</b>. “Forza aggiornamento” riscarica tutti i file dell’app; ricette, spesa e impostazioni restano al loro posto.</p>
-      ${standalone ? '<p class="small muted" style="margin:0">✓ Stai usando l’app installata.</p>' : `<div class="row"><button class="btn" data-act="install">⬇️ Installa l’app</button>
+      ${standalone ? '<p class="small muted" style="margin:0">' + ic('check') + ' Stai usando l’app installata.</p>' : `<div class="row"><button class="btn" data-act="install">${ic('download')}Installa l’app</button>
         <span class="small muted">Su Android: menu ⋮ di Chrome → “Installa app” / “Aggiungi a schermata Home”. Su PC: icona di installazione nella barra degli indirizzi.</span></div>`}
       <label class="field" style="max-width:260px"><span>Tema</span><select id="theme">
         <option value="" ${!theme ? 'selected' : ''}>Automatico</option><option value="light" ${theme === 'light' ? 'selected' : ''}>Chiaro</option><option value="dark" ${theme === 'dark' ? 'selected' : ''}>Scuro</option></select></label>
     </div>
 
     <div class="card stack">
-      <h3>📥 Importare ricette dal web</h3>
+      <h3>${ic('globe')}Importare ricette dal web</h3>
       <p class="small" style="margin:0"><b>Su PC:</b> trascina questo pulsante nella barra dei preferiti. Quando sei su una pagina con una ricetta, cliccalo: la ricetta si apre nel Ricettario pronta da salvare (puoi anche selezionare prima il testo da importare).</p>
       <div><a class="bookmarklet" href="${esc(bookmarklet)}" data-bm-hint>🍝 Salva nel Ricettario</a></div>
       <p class="small" style="margin:0"><b>Su Android:</b> installa l’app (vedi sopra), poi in Chrome apri una ricetta e usa <i>Condividi → Ricettario</i>.</p>
@@ -976,14 +976,14 @@ export function settingsView(el) {
       redraw();
     } else if (a === 'test') {
       await store.saveSettings(readForm());
-      status.textContent = '⏳ Verifico…';
+      status.innerHTML = ic('hourglass') + ' Verifico…';
       status.style.color = '';
       try {
         const r = await testConnection();
-        status.innerHTML = `✅ Connessione riuscita. Repository ${r.private ? 'privato' : '<b style="color:var(--danger)">PUBBLICO (attenzione: i dati sarebbero visibili a tutti)</b>'}.
+        status.innerHTML = `${ic('check-circle')} Connessione riuscita. Repository ${r.private ? 'privato' : '<b style="color:var(--danger)">PUBBLICO (attenzione: i dati sarebbero visibili a tutti)</b>'}.
           ${r.canPush === false ? '<br><b style="color:var(--danger)">Il token non ha il permesso di scrittura.</b>' : ''}
           ${r.exists ? `<br>Trovato il file dati con ${r.recipes} ricette.` : '<br>Il file dati verrà creato alla prima sincronizzazione.'}`;
-      } catch (err) { status.innerHTML = `❌ ${esc(err instanceof TypeError ? NET_ERROR : err.message)}`; status.style.color = 'var(--danger)'; }
+      } catch (err) { status.innerHTML = `${ic('alert')} ${esc(err instanceof TypeError ? NET_ERROR : err.message)}`; status.style.color = 'var(--danger)'; }
     } else if (a === 'sync') {
       try { const r = await sync(); toast(r.pushed ? 'Sincronizzato ✓ (dati inviati)' : 'Sincronizzato ✓ (già aggiornato)'); } catch (err) { toast(err.message, 5000); }
       redraw();

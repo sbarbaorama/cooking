@@ -3,6 +3,7 @@
 // { ev, title } = si è aperta una ricetta dalla pagina di un evento
 // { ev, title, course, dish } = si sta creando la ricetta di un piatto libero
 import { esc } from './utils.js';
+import { ic } from './icons.js';
 
 const K = 'ricettario.back';
 
@@ -19,7 +20,7 @@ export function setBack(ctx) {
 export function backButton(fallbackHref, fallbackLabel) {
   const b = getBack();
   return b?.ev
-    ? `<a class="btn ghost" href="#/ev/${b.ev}">← ${esc(b.title || 'Evento')}</a>`
+    ? `<a class="btn ghost" href="#/ev/${b.ev}">${ic('arrow-left')}${esc(b.title || 'Evento')}</a>`
     : `<a class="btn ghost" href="${fallbackHref}">${fallbackLabel}</a>`;
 }
 

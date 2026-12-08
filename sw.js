@@ -6,7 +6,7 @@ const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/utils.js', './js/db.js', './js/store.js', './js/github.js',
   './js/parser.js', './js/match.js', './js/ui.js', './js/views.js', './js/views-home.js', './js/samples.js', './js/season.js', './js/version.js', './js/menu.js', './js/websearch.js', './js/nutrition.js', './js/events.js',
-  './js/backlink.js',
+  './js/backlink.js', './js/icons.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './fonts/manrope-latin.woff2', './fonts/manrope-latin-ext.woff2', './fonts/bricolage-grotesque-latin.woff2', './fonts/bricolage-grotesque-latin-ext.woff2',
 ];

@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import { esc, toast } from './utils.js';
 import { findSharedUrl } from './parser.js';
+import { ic } from './icons.js';
 
 export const SITES = [
   ['giallozafferano.it', 'GialloZafferano'],
@@ -37,17 +38,17 @@ export function webSearchPanel(el, init = {}, { onLink } = {}) {
     el.innerHTML = `
       <div class="card stack">
         <div class="seg" data-g="mode">
-          <button type="button" data-v="name" class="${st.mode === 'name' ? 'on' : ''}">🍽️ Per nome</button>
-          <button type="button" data-v="ing" class="${st.mode === 'ing' ? 'on' : ''}">🧺 Per ingredienti</button>
+          <button type="button" data-v="name" class="${st.mode === 'name' ? 'on' : ''}">${ic('plate')}Per nome</button>
+          <button type="button" data-v="ing" class="${st.mode === 'ing' ? 'on' : ''}">${ic('basket')}Per ingredienti</button>
         </div>
         ${st.mode === 'name' ? `
           <div class="add-row"><div class="search grow"><input type="search" id="wq" aria-label="Cerca ricette sul web" placeholder="Es. parmigiana di melanzane, torta di mele…" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search"></div>
-            <button class="btn primary" data-act="go">🔎 Cerca</button></div>`
+            <button class="btn primary" data-act="go">${ic('search')}Cerca</button></div>`
         : `
           <div class="add-row"><input type="text" id="wi" placeholder="Es. zucca" aria-label="Aggiungi un ingrediente" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="addi">＋</button></div>
           <div class="chips">${st.ings.length ? st.ings.map((n, i) => `<span class="chip on">${esc(n)} <button class="x" data-rm="${i}" aria-label="Togli ${esc(n)}">×</button></span>`).join('') : '<span class="small muted">Nessun ingrediente scelto.</span>'}</div>
           ${pantry.length ? `<details class="small"${st.ings.length ? '' : ' open'}><summary>Dalla dispensa</summary><div class="chips" style="margin-top:8px">${pantry.filter((n) => !st.ings.includes(n)).map((n) => `<button class="chip" data-addp="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div></details>` : ''}
-          <div><button class="btn primary" data-act="go" ${st.ings.length ? '' : 'disabled'}>🔎 Cerca ricette con ${st.ings.length ? st.ings.length : ''} ${st.ings.length === 1 ? 'ingrediente' : 'ingredienti'}</button></div>`}
+          <div><button class="btn primary" data-act="go" ${st.ings.length ? '' : 'disabled'}>${ic('search')}Cerca ricette con ${st.ings.length ? st.ings.length : ''} ${st.ings.length === 1 ? 'ingrediente' : 'ingredienti'}</button></div>`}
         <details class="small"><summary>Siti in cui cercare (${st.sites.length} di ${SITES.length})</summary>
           <div class="chips" style="margin-top:8px">${SITES.map(([d, n]) => `<button class="chip ${st.sites.includes(d) ? 'on' : ''}" data-site="${d}">${esc(n)}</button>`).join('')}</div>
         </details>
