@@ -3,7 +3,7 @@ import * as store from './store.js';
 import { sync, isConfigured, NET_ERROR } from './github.js';
 import { recipesView, recipeView, editView, importView } from './views.js';
 import { pantryView, shoppingView, planView, settingsView } from './views-home.js';
-import { debounce, toast } from './utils.js';
+import { debounce, toast, esc, confirmDialog, leaveGuard } from './utils.js';
 import { initServiceWorker } from './version.js';
 import { findSharedUrl } from './parser.js';
 import { eventsView, newEventView, eventView, eventShopView, eventMenuView } from './events.js';
@@ -61,7 +61,9 @@ function route({ keepScroll = false } = {}) {
     }
   } catch (e) {
     console.error(e);
-    el.innerHTML = `<div class="empty"><span class="big">⚠️</span>Si è verificato un errore: ${String(e.message || e)}<br><a href="#/">Torna alle ricette</a></div>`;
+    el.innerHTML = `<div class="empty"><span class="big">⚠️</span><p>Questa pagina non si è aperta. I tuoi dati non sono stati toccati: torna alle ricette e riprova.</p>
+      <p><a class="btn primary" href="#/">Torna alle ricette</a></p>
+      <details class="small muted"><summary>Dettagli tecnici</summary><code>${esc(String(e.message || e))}</code></details></div>`;
   }
   const title = { '': 'Ricette', r: 'Ricetta', edit: 'Modifica', new: 'Nuova ricetta', import: 'Aggiungi ricetta', pantry: 'Dispensa', shopping: 'Spesa', plan: 'Menu', events: 'Eventi', ev: 'Evento', settings: 'Altro' }[p0];
   document.title = title ? `${title} · Ricettario` : 'Ricettario';
@@ -104,6 +106,11 @@ function updateSyncUI() {
   document.querySelectorAll('[data-sync-dot]').forEach((d) => { d.className = 'sync-dot ' + cls; });
   document.querySelectorAll('[data-sync-label]').forEach((l) => { l.textContent = txt; });
   document.getElementById('sync-btn').title = m.lastError || 'Sincronizza con GitHub';
+  // Puntino su "Altro" (barra in basso del telefono): errore o modifiche non ancora inviate
+  const alt = document.querySelector('.nav [data-nav="settings"]');
+  alt?.classList.toggle('attn', cls === 'err' || cls === 'dirty');
+  alt?.classList.toggle('attn-err', cls === 'err');
+  alt?.setAttribute('aria-label', cls === 'err' ? 'Altro: errore di sincronizzazione' : cls === 'dirty' ? 'Altro: modifiche da inviare' : 'Altro');
 }
 
 function updateBadge() {
@@ -164,7 +171,20 @@ async function start() {
     if (kind === 'data') softRerender();
   });
   store.onLocalChange(autoSyncSoon);
-  window.addEventListener('hashchange', () => route());
+  window.addEventListener('hashchange', async (e) => {
+    // Modifiche non salvate (editor): chiedi prima di cambiare schermata
+    if (e.oldURL && e.newURL !== e.oldURL && leaveGuard.dirty?.()) {
+      const target = location.hash;
+      history.replaceState(history.state, '', e.oldURL);
+      if (!(await confirmDialog('Hai modifiche non salvate. Uscire senza salvarle?', 'Esci senza salvare', true))) return;
+      leaveGuard.dirty = null;
+      location.hash = target;
+      return;
+    }
+    route();
+  });
+  window.addEventListener('sync-ui', updateSyncUI);
+  window.addEventListener('beforeunload', (e) => { if (leaveGuard.dirty?.()) { e.preventDefault(); e.returnValue = ''; } });
   route();
   updateSyncUI();
   updateBadge();

@@ -1,7 +1,7 @@
 // Componenti condivisi: immagini, finestre, lista della spesa, timer, modalità cucina
 import * as store from './store.js';
 import * as db from './db.js';
-import { esc, uid, fmtQty, toast, recipeEmoji, now, dialogFocus } from './utils.js';
+import { esc, uid, fmtQty, toast, recipeEmoji, now, dialogFocus, minToText, thumbFace, recipeTint } from './utils.js';
 import { parseIngredient, formatIngredient, findTimes, isGroupHeader } from './parser.js';
 import { tokens, ingredientName, prepareHave, findHave, aisleOf } from './match.js';
 import { isConfigured, downloadDataUrl } from './github.js';
@@ -47,7 +47,7 @@ export async function storePhoto(file) {
 }
 
 export function thumb(r, cls = 'thumb') {
-  return `<div class="${cls}">${esc(recipeEmoji(r))}${imgTag(r.image)}</div>`;
+  return `<div class="${cls} ${recipeTint(r)}">${thumbFace(r)}${imgTag(r.image)}</div>`;
 }
 
 // ===== Finestre =====
@@ -65,29 +65,44 @@ export function openModal(html, { onClose } = {}) {
 }
 
 /** Finestra per scegliere una ricetta (o scrivere un piatto libero). */
-export function pickRecipe(title = 'Scegli una ricetta', { allowFree = true } = {}) {
+export function pickRecipe(title = 'Scegli una ricetta', { allowFree = true, inWeek = new Set() } = {}) {
   return new Promise((resolve) => {
     let result = null;
-    const recipes = store.list('recipes').sort((a, b) => a.title.localeCompare(b.title, 'it'));
+    // Le più cucinate prima, poi in ordine alfabetico
+    const recipes = store.list('recipes').sort((a, b) => (b.cookedCount || 0) - (a.cookedCount || 0) || a.title.localeCompare(b.title, 'it'));
     const m = openModal(`
       <header><h2>${esc(title)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
       <div class="mbody">
-        <div class="search"><input type="search" id="pick-q" placeholder="Cerca ricetta${allowFree ? ' o scrivi un piatto' : ''}…" aria-label="Cerca ricetta${allowFree ? ' o scrivi un piatto' : ''}" autocomplete="off"></div>
+        <div class="search"><input type="search" id="pick-q" placeholder="Cerca${allowFree ? ' o scrivi un piatto' : ' una ricetta'}" aria-label="Cerca ricetta${allowFree ? ' o scrivi un piatto' : ''}" autocomplete="off" enterkeyhint="done"></div>
+        ${allowFree ? '<p class="small muted pick-tip">Invio sceglie la prima ricetta; se non ce ne sono, usa quello che hai scritto.</p>' : ''}
         <ul class="pick-list" id="pick-list"></ul>
       </div>
       <footer><button class="btn" data-act="random">🎲 A caso</button><span class="grow"></span><button class="btn" data-close>Annulla</button></footer>`,
     { onClose: () => resolve(result) });
     const q = m.el.querySelector('#pick-q');
     const listEl = m.el.querySelector('#pick-list');
+    const meta = (r) => {
+      const t = r.totalTime || ((r.prepTime || 0) + (r.cookTime || 0));
+      return [r.category, t ? minToText(t) : '', r.lastCooked ? `ultima volta ${new Date(r.lastCooked).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}` : ''].filter(Boolean).join(' · ');
+    };
+    let found = [];
     const draw = () => {
       const s = q.value.trim().toLowerCase();
-      const found = recipes.filter((r) => !s || r.title.toLowerCase().includes(s)).slice(0, 40);
-      listEl.innerHTML = (allowFree && s ? `<li><button data-free="1">✍️ Usa “${esc(q.value.trim())}”</button></li>` : '') +
-        found.map((r) => `<li><button data-id="${r.id}"><span>${esc(recipeEmoji(r))}</span><span>${esc(r.title)}</span></button></li>`).join('') +
-        (!found.length && !s ? '<li class="muted small">Nessuna ricetta salvata.</li>' : '');
+      found = recipes.filter((r) => !s || r.title.toLowerCase().includes(s)).slice(0, 40);
+      listEl.innerHTML = found.map((r) => `<li><button data-id="${r.id}"><span>${esc(recipeEmoji(r))}</span><span class="pick-t">${esc(r.title)}${inWeek.has(r.id) ? ' <span class="chip sm">già in settimana</span>' : ''}<span class="small muted">${esc(meta(r))}</span></span></button></li>`).join('') +
+        (allowFree && s ? `<li><button data-free="1">✍️ Scrivi solo “${esc(q.value.trim())}”<span class="small muted">senza collegare una ricetta</span></button></li>` : '') +
+        (!found.length && !s ? '<li class="muted small">Nessuna ricetta salvata.</li>' : '') +
+        (!found.length && s && !allowFree ? '<li class="muted small">Nessuna ricetta con questo nome.</li>' : '');
     };
     draw();
     q.addEventListener('input', draw);
+    q.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const s = q.value.trim();
+      if (found.length && !(e.shiftKey && allowFree && s)) { result = { recipe: found[0] }; m.close(); }
+      else if (allowFree && s) { result = { free: s }; m.close(); }
+    });
     setTimeout(() => q.focus(), 50);
     m.el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -210,28 +225,45 @@ function fmtClock(s) {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
 }
 
+// I timer sopravvivono a un ricaricamento della pagina: salviamo l'ora di fine
+const TIMERS_KEY = 'timers';
+function saveTimers() {
+  try { localStorage.setItem(TIMERS_KEY, JSON.stringify(timers.map(({ id, key, label, end, seconds }) => ({ id, key, label, end, seconds })))); } catch {}
+}
+const timerKey = (seconds, label) => `${seconds}|${label}`;
+
 function drawTimers() {
   const el = document.getElementById('timers');
   el.innerHTML = timers.map((t) => {
     const left = (t.end - now()) / 1000;
-    return `<div class="timer ${t.ringing ? 'ring' : ''}" data-id="${t.id}" role="timer">
+    return `<div class="timer ${t.ringing ? 'ring' : ''} ${t.flash ? 'flash' : ''}" data-id="${t.id}" role="timer">
       <div class="timer-txt"><b class="timer-time">${t.ringing ? 'Tempo scaduto' : fmtClock(left)}</b><span class="timer-lab">${esc(t.label)}</span></div>
       ${t.ringing ? '' : '<button data-t="add" aria-label="Aggiungi un minuto">+1′</button>'}
       <button data-t="x" aria-label="${t.ringing ? 'Ferma la suoneria' : 'Annulla il timer'}">${t.ringing ? 'Ferma' : '✕'}</button></div>`;
   }).join('');
+  // Le durate nel testo mostrano il conto alla rovescia del loro timer
+  document.querySelectorAll('.timer-link').forEach((b) => {
+    const t = timers.find((x) => x.key === timerKey(+b.dataset.timer, b.dataset.label));
+    b.classList.toggle('running', !!t);
+    if (t) b.dataset.left = t.ringing ? 'scaduto' : fmtClock((t.end - now()) / 1000);
+    else delete b.dataset.left;
+  });
+}
+
+function ring(t) {
+  t.ringing = true;
+  beep();
+  t.ringInt = setInterval(beep, 4000);
+  // Annuncio per chi usa lo screen reader
+  const live = document.getElementById('timer-announce');
+  if (live) live.textContent = `Tempo scaduto: ${t.label}`;
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try { new Notification('Timer finito', { body: t.label, icon: 'icons/icon-192.png' }); } catch {}
+  }
 }
 
 function loop() {
-  for (const t of timers) {
-    if (!t.ringing && now() >= t.end) {
-      t.ringing = true;
-      beep();
-      t.ringInt = setInterval(beep, 4000);
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try { new Notification('Timer finito', { body: t.label, icon: 'icons/icon-192.png' }); } catch {}
-      }
-    }
-  }
+  for (const t of timers) if (!t.ringing && now() >= t.end) ring(t);
   drawTimers();
   if (!timers.length) { clearInterval(tick); tick = null; }
 }
@@ -239,10 +271,30 @@ function loop() {
 export function startTimer(seconds, label) {
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
   try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
-  timers.push({ id: uid(), label, end: now() + seconds * 1000, ringing: false });
+  const key = timerKey(seconds, label);
+  const same = timers.find((t) => t.key === key && !t.ringing);
+  if (same) {
+    // Un secondo tocco non crea un timer doppio: evidenzia quello che sta già correndo
+    same.flash = true;
+    setTimeout(() => { same.flash = false; drawTimers(); }, 900);
+    drawTimers();
+    return;
+  }
+  timers.push({ id: uid(), key, label, seconds, end: now() + seconds * 1000, ringing: false });
+  saveTimers();
   if (!tick) tick = setInterval(loop, 500);
   loop();
 }
+
+/** Ripristina i timer salvati (dopo un ricaricamento o se il sistema ha chiuso l'app). */
+function restoreTimers() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(TIMERS_KEY) || '[]'); } catch {}
+  // Quelli scaduti da più di un'ora non servono più
+  for (const t of saved) if (t && t.end > now() - 3600e3) timers.push({ ...t, ringing: false });
+  if (timers.length) { saveTimers(); tick = setInterval(loop, 500); setTimeout(loop, 0); }
+}
+restoreTimers();
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('#timers button');
@@ -251,7 +303,17 @@ document.addEventListener('click', (e) => {
   const i = timers.findIndex((t) => t.id === id);
   if (i < 0) return;
   if (b.dataset.t === 'add') timers[i].end += 60000;
-  else { clearInterval(timers[i].ringInt); timers.splice(i, 1); }
+  else {
+    const [t] = timers.splice(i, 1);
+    clearInterval(t.ringInt);
+    // Annullare un timer che corre si può ancora disfare (mani bagnate, tocco sbagliato)
+    if (!t.ringing) {
+      toast(`Timer annullato: ${t.label}`, 6000, { label: 'Annulla', fn: () => {
+        timers.push({ ...t, ringInt: null }); saveTimers(); if (!tick) tick = setInterval(loop, 500); loop();
+      } });
+    }
+  }
+  saveTimers();
   loop();
 });
 
@@ -287,18 +349,24 @@ document.addEventListener('click', (e) => {
 
 // ===== Modalità cucina =====
 let wakeLock = null;
+/** Tiene lo schermo acceso; restituisce false se il dispositivo non lo permette. */
 async function keepAwake(on) {
   try {
-    if (on && 'wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
-    else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
-  } catch {}
+    if (on && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); return true; }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    return !on ? true : false;
+  } catch { return false; }
 }
 
 const COOK_KEY = 'cook-step';
 const COOK_HINT = 'cook-hint-seen';
 
-export function cookMode(r, factor = 1) {
+export function cookMode(r, factor = 1, { ticked = new Set(), onClose } = {}) {
   const steps = r.steps.filter((s) => s.trim());
+  // Numerazione dei soli passaggi, senza contare i titoli di sezione
+  const stepNo = [];
+  let nSteps = 0;
+  for (const s of steps) stepNo.push(isGroupHeader(s) ? 0 : ++nSteps);
   // Riprende dal passaggio a cui eri rimasto (stessa ricetta, nelle ultime 6 ore)
   let i = 0;
   try {
@@ -308,7 +376,6 @@ export function cookMode(r, factor = 1) {
   const resumed = i > 0;
   let moved = false;
   let showIngs = false;
-  const ticked = new Set();
   const opener = document.activeElement;
   const el = document.createElement('div');
   el.className = 'cook';
@@ -316,7 +383,8 @@ export function cookMode(r, factor = 1) {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', `Modalità cucina: ${r.title}`);
   document.body.appendChild(el);
-  keepAwake(true);
+  let awake = true;
+  keepAwake(true).then((ok) => { awake = ok; if (!ok && el.isConnected) draw(); });
   const onVis = () => { if (document.visibilityState === 'visible' && el.isConnected) keepAwake(true); };
   document.addEventListener('visibilitychange', onVis);
 
@@ -360,8 +428,9 @@ export function cookMode(r, factor = 1) {
               <p class="muted">Vuoi segnare la ricetta come cucinata?</p>
               <div class="row" style="justify-content:center"><button class="btn primary" data-c="cooked">✓ Sì, l'ho cucinata</button><button class="btn" data-c="close">Chiudi</button></div></div>`
           : header ? `<div class="cook-step-n">Sezione</div><div class="cook-step"><b>${esc(steps[i])}</b></div>`
-          : `<div class="cook-step-n">Passaggio ${i + 1} di ${steps.length}</div>${resumed && !moved ? `<p class="cook-resume small">Ripreso da dove eri rimasto. <button class="linkbtn" data-c="restart">Ricomincia dall’inizio</button></p>` : ''}<div class="cook-step">${stepHTML(steps[i], i + 1)}</div>
+          : `<div class="cook-step-n">Passaggio ${stepNo[i]} di ${nSteps}</div>${resumed && !moved ? `<p class="cook-resume small">Ripreso da dove eri rimasto. <button class="linkbtn" data-c="restart">Ricomincia dall’inizio</button></p>` : ''}<div class="cook-step">${stepHTML(steps[i], stepNo[i])}</div>
              ${here.length ? `<div class="cook-here"><div class="cook-here-t">In questo passaggio</div>${ingList(here, 'cook-here-list')}</div>` : ''}`}
+          ${!awake && !last ? '<p class="cook-nowake">Questo dispositivo non permette di tenere lo schermo acceso: toccalo ogni tanto, o allunga lo spegnimento automatico nelle impostazioni.</p>' : ''}
           ${hint && !last ? `<p class="cook-hint small muted">Scorri a sinistra o a destra, oppure usa le frecce ← → della tastiera, per cambiare passaggio.</p>` : ''}
         </div>
         <aside class="cook-ings" aria-label="Tutti gli ingredienti"><div class="cook-here-t">Tutti gli ingredienti${factor !== 1 ? ' (dosi ricalcolate)' : ''}</div>${ingList(allIdx, 'cook-all-list')}</aside>
@@ -389,6 +458,7 @@ export function cookMode(r, factor = 1) {
     window.removeEventListener('hashchange', onHash);
     window.removeEventListener('popstate', onPop);
     if (ownEntry) { ownEntry = false; history.back(); }
+    onClose?.();
     opener?.focus?.();
   };
   // Cambio di schermata: la voce di cronologia della modalità cucina resta, non tornare indietro
@@ -427,13 +497,17 @@ export function cookMode(r, factor = 1) {
     else if (c === 'cooked') { markCooked(r); try { sessionStorage.removeItem(COOK_KEY); localStorage.removeItem(COOK_KEY); } catch {} close(); }
   });
   // Scorrimento orizzontale sul telefono
-  let x0 = null;
-  el.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  // Conta solo uno scorrimento chiaramente orizzontale, e non dentro l'elenco ingredienti che scorre
+  let x0 = null, y0 = null;
+  el.addEventListener('touchstart', (e) => {
+    if (e.target.closest('.cook-ings, input, label')) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
   el.addEventListener('touchend', (e) => {
     if (x0 == null) return;
-    const dx = e.changedTouches[0].clientX - x0;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     x0 = null;
-    if (Math.abs(dx) < 70) return;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     go(dx < 0 ? 1 : -1);
   });
   draw(true);

@@ -25,6 +25,8 @@ const pantryState = { tab: 'cook', required: new Set(), extras: [], maxMissing: 
 
 export function pantryView(el) {
   const pantry = store.list('pantry');
+  // Dispensa vuota alla prima apertura: si parte dal riempirla
+  if (!pantryState.seen) { pantryState.seen = true; if (!pantry.length) pantryState.tab = 'pantry'; }
   el.innerHTML = `
     <div class="page-head"><h1>Dispensa</h1></div>
     <div class="tabs tabs-3" role="tablist" aria-label="Dispensa">
@@ -51,7 +53,7 @@ function cookTab(tab, root) {
 
   tab.innerHTML = `
     <div class="card stack">
-      <div class="add-row"><input type="text" id="extra" placeholder="Aggiungi al volo un ingrediente che hai (es. zucchine)…"><button class="btn" data-act="extra">＋</button></div>
+      <div class="add-row"><input type="text" id="extra" placeholder="Hai anche… (es. zucchine)" aria-label="Aggiungi un ingrediente che hai"><button class="btn" data-act="extra">＋</button></div>
       ${names.length ? `<div><div class="small muted mb" style="margin-bottom:6px">Tocca gli ingredienti che vuoi <b>usare per forza</b>:</div>
         <div class="chips">${names.map((n) => {
           const p = pantry.find((x) => x.name === n);
@@ -61,7 +63,7 @@ function cookTab(tab, root) {
         : ''}
       <div class="row small"><span class="muted">Mostra ricette con</span>
         <select id="maxmiss" style="width:auto;min-height:34px;padding:4px 8px">
-          ${[['0', 'tutto disponibile'], ['1', 'al massimo 1 mancante'], ['2', 'al massimo 2 mancanti'], ['any', 'qualsiasi copertura']].map(([v, l]) => `<option value="${v}" ${v === pantryState.maxMissing ? 'selected' : ''}>${l}</option>`).join('')}
+          ${[['0', 'tutto disponibile'], ['1', 'al massimo 1 mancante'], ['2', 'al massimo 2 mancanti'], ['any', 'anche se manca qualcosa']].map(([v, l]) => `<option value="${v}" ${v === pantryState.maxMissing ? 'selected' : ''}>${l}</option>`).join('')}
         </select></div>
     </div>
     <div class="section-title"><h2>Ricette suggerite</h2><span class="muted small" id="nres"></span>
@@ -118,7 +120,7 @@ function cookTab(tab, root) {
       const x = results.find((y) => y.recipe.id === s.dataset.shop);
       const lines = x.detail.filter((d) => d.status === 'missing').map((d) => d.line);
       const { added } = addToShopping(lines, { recipe: x.recipe });
-      toast(`${added} ingredienti aggiunti alla spesa`);
+      toast(`${added} ${added === 1 ? 'ingrediente aggiunto' : 'ingredienti aggiunti'} alla spesa`);
     }
   });
 }
@@ -133,7 +135,7 @@ function pantryTab(tab, root) {
 
   tab.innerHTML = `
     <div class="card stack">
-      <div class="add-row"><input type="text" id="add" placeholder="Cosa hai in casa? (più cose separate da virgola)"><button class="btn primary" data-act="add">Aggiungi</button></div>
+      <div class="add-row"><input type="text" id="add" placeholder="Es. uova, latte, zucchine" aria-label="Cosa hai in casa (più cose separate da virgola)"><button class="btn primary" data-act="add">Aggiungi</button></div>
       ${common.length ? `<div><div class="small muted" style="margin-bottom:6px">Aggiunta rapida:</div><div class="chips">${common.slice(0, 18).map((c) => `<button class="chip" data-quick="${esc(c)}">＋ ${esc(c)}</button>`).join('')}</div></div>` : ''}
     </div>
     ${expiring.length ? `<div class="card mt" style="background:var(--warn-soft);border-color:transparent">⏰ <b>In scadenza:</b> ${expiring.map((p) => `${esc(p.name)} (${expiryText(p.expiry)})`).join(', ')}.
@@ -171,9 +173,13 @@ function pantryTab(tab, root) {
     if (q) return add([q.dataset.quick]);
     if (e.target.closest('[data-gotocook]')) { e.preventDefault(); pantryState.tab = 'cook'; pantryView(fresh(root)); return; }
     const d = e.target.closest('[data-del]');
-    if (d) { store.remove('pantry', d.closest('[data-id]').dataset.id); pantryView(fresh(root)); return; }
-    if (e.target.closest('[data-act=clear]') && (await confirmDialog('Svuotare tutta la dispensa?', 'Svuota', true))) {
-      store.removeMany('pantry', store.list('pantry').map((p) => p.id));
+    if (d) {
+      const it = store.get('pantry', d.closest('[data-id]').dataset.id);
+      if (it) removeWithUndo([it], `${it.name} tolto dalla dispensa`, 'pantry');
+      pantryView(fresh(root)); return;
+    }
+    if (e.target.closest('[data-act=clear]') && (await confirmDialog('Svuotare tutta la dispensa? Potrai annullare subito dopo.', 'Svuota', true))) {
+      removeWithUndo(store.list('pantry'), 'Dispensa svuotata', 'pantry');
       pantryView(fresh(root));
     }
   });
@@ -213,7 +219,12 @@ function staplesTab(tab) {
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
   tab.addEventListener('click', (e) => {
     const b = e.target.closest('[data-rm]');
-    if (b) { store.setPrefs({ staples: staples.filter((s) => s !== b.dataset.rm) }); staplesTab(fresh(tab)); }
+    if (b) {
+      const before = [...staples];
+      store.setPrefs({ staples: staples.filter((s) => s !== b.dataset.rm) });
+      toast(`${b.dataset.rm} tolto da “Sempre in casa”`, 6000, { label: 'Annulla', fn: () => { store.setPrefs({ staples: before }); refreshView(); } });
+      staplesTab(fresh(tab));
+    }
   });
 }
 
@@ -249,10 +260,14 @@ function countAdds(vals) {
 }
 
 /** Elimina elementi della lista con la possibilità di annullare. */
-function removeWithUndo(list, msg) {
+/**
+ * Regola unica per eliminare: un elemento singolo si toglie subito con "Annulla" nell'avviso;
+ * le azioni su tutto (svuota) chiedono conferma e poi offrono comunque "Annulla".
+ */
+function removeWithUndo(list, msg, coll = 'shopping') {
   const copies = list.map((i) => structuredClone(i));
-  store.removeMany('shopping', list.map((i) => i.id));
-  toast(msg, 5000, { label: 'Annulla', fn: () => { store.upsertMany('shopping', copies); refreshView(); } });
+  store.removeMany(coll, list.map((i) => i.id));
+  toast(msg, 6000, { label: 'Annulla', fn: () => { store.upsertMany(coll, copies); refreshView(); } });
 }
 
 const DEL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -267,6 +282,7 @@ export function shoppingView(el) {
   const toBuy = items.filter((i) => !i.checked);
   const shown = items.filter((i) => !i.checked || pinned.has(i.id));
   const done = items.filter((i) => i.checked && !pinned.has(i.id));
+  const inCart = items.filter((i) => i.checked).length;
   const wa = store.state.settings.wa || {};
   const row = (it) => `<div class="shop-item ${it.checked ? 'checked' : ''}" data-id="${it.id}">
       <label class="shop-check"><input type="checkbox" ${it.checked ? 'checked' : ''}>
@@ -279,14 +295,14 @@ export function shoppingView(el) {
     list = AISLE_ORDER.filter((a) => g[a]).map((a) => `<section class="shop-group"><h2>${esc(a)}</h2>${g[a].map(row).join('')}</section>`).join('');
   } else list = `<section class="shop-group">${shown.map(row).join('')}</section>`;
   const quick = quickItems(toBuy);
-  const countText = (n) => (n ? `<b>${n}</b> da comprare` : 'Niente da comprare');
+  const countText = (n, c = 0) => (n ? `<b>${n}</b> da comprare` : 'Niente da comprare') + (c ? ` · ${c} nel carrello` : '');
 
   el.innerHTML = `
     <div class="page-head shop-head"><h1>Lista della spesa</h1>
       <button class="sync-pill" data-act="sync" title="Stato della sincronizzazione: tocca per sincronizzare"><span class="sync-dot" data-sync-dot></span><span data-sync-label></span></button>
     </div>
     <div class="shop-bar">
-      <p class="shop-count" data-count aria-live="polite">${countText(toBuy.length)}</p>
+      <p class="shop-count" data-count aria-live="polite">${countText(toBuy.length, inCart)}</p>
       <button class="btn sm ${shopState.group ? 'on' : ''}" data-act="group" aria-pressed="${shopState.group}" title="Dividi la lista per reparto">Reparti</button>
       ${toBuy.length ? `<button class="btn sm wa" data-act="wa" title="Manda la lista su WhatsApp">${WA_ICON}<span>${wa.phone ? `A ${esc(wa.name || 'contatto preferito')}` : 'WhatsApp'}</span></button>` : ''}
       <button class="btn sm icon" data-act="more" aria-label="Altre azioni per la lista" title="Altre azioni">⋯</button>
@@ -297,9 +313,10 @@ export function shoppingView(el) {
     </div>
     ${shown.length ? list : `<div class="empty"><span class="big">🛒</span>${done.length ? 'Hai preso tutto! 🎉' : 'La lista è vuota.'}${done.length ? '' : '<div class="row mt" style="justify-content:center"><button class="btn sm" data-act="fromplan">Dal menu della settimana</button><button class="btn sm" data-act="fromrecipe">Da una ricetta</button></div>'}</div>`}
     ${done.length ? `<section class="shop-done"><h2>Nel carrello <span class="muted">(${done.length})</span></h2>
-        <div class="row"><button class="btn sm" data-act="topantry">🥫 Sposta in dispensa</button><button class="btn sm ghost" data-act="cleardone">Togli dalla lista</button></div>
+        <div class="row"><button class="btn sm" data-act="topantry">Sposta in dispensa</button><button class="btn sm ghost" data-act="cleardone">Togli dalla lista</button></div>
         <div class="shop-group">${done.map(row).join('')}</div></section>` : ''}`;
 
+  window.dispatchEvent(new Event('sync-ui'));
   const redraw = () => shoppingView(fresh(el));
   const inp = el.querySelector('#add');
   const add = () => {
@@ -323,7 +340,7 @@ export function shoppingView(el) {
     if (it.checked) pinned.add(it.id);
     rowEl.classList.toggle('checked', it.checked);
     const c = el.querySelector('[data-count]');
-    if (c) c.innerHTML = countText(store.list('shopping').filter((i) => !i.checked).length);
+    if (c) { const all = store.list('shopping'); c.innerHTML = countText(all.filter((i) => !i.checked).length, all.filter((i) => i.checked).length); }
   });
   el.addEventListener('click', async (e) => {
     const del = e.target.closest('[data-del]');
@@ -356,7 +373,7 @@ export function shoppingView(el) {
       if (toAdd.length) store.upsertMany('pantry', toAdd);
       const copies = done.map((i) => structuredClone(i));
       store.removeMany('shopping', done.map((i) => i.id));
-      toast(`${toAdd.length} prodotti aggiunti alla dispensa`, 5000, { label: 'Annulla', fn: () => {
+      toast(`${toAdd.length} ${toAdd.length === 1 ? 'prodotto aggiunto' : 'prodotti aggiunti'} alla dispensa`, 5000, { label: 'Annulla', fn: () => {
         if (toAdd.length) store.removeMany('pantry', toAdd.map((p) => p.id));
         store.upsertMany('shopping', copies);
         refreshView();
@@ -369,7 +386,7 @@ export function shoppingView(el) {
 
 async function addFromRecipe(redraw) {
   const res = await pickRecipe('Aggiungi ingredienti di…', { allowFree: false });
-  if (res?.recipe) { const { added } = addToShopping(res.recipe.ingredients, { recipe: res.recipe }); toast(`${added} ingredienti aggiunti`); redraw(); }
+  if (res?.recipe) { const { added } = addToShopping(res.recipe.ingredients, { recipe: res.recipe }); toast(`${added} ${added === 1 ? 'ingrediente aggiunto' : 'ingredienti aggiunti'}`); redraw(); }
 }
 
 /** Azioni secondarie della lista: aggiunte in blocco, invio e pulizia. */
@@ -401,7 +418,10 @@ function shopMoreMenu(items, todo, wa, redraw) {
         if (err.name !== 'AbortError') { try { await navigator.clipboard.writeText(text); toast('Lista copiata negli appunti'); } catch { toast('Impossibile condividere'); } }
       }
     } else if (act === 'wa-set') location.hash = '#/settings?focus=wa';
-    else if (act === 'clearall') { shopState.pinned.clear(); removeWithUndo(items, 'Lista svuotata'); redraw(); }
+    else if (act === 'clearall') {
+      if (!(await confirmDialog(`${items.length === 1 ? 'Togliere l’unico prodotto' : `Togliere tutti i ${items.length} prodotti`} dalla lista? Potrai annullare subito dopo.`, 'Svuota', true))) return;
+      shopState.pinned.clear(); removeWithUndo(items, 'Lista svuotata'); redraw();
+    }
   });
 }
 
@@ -435,12 +455,12 @@ async function shopFromWeek(weekStart) {
     const factor = p.servings && r.servings ? p.servings / r.servings : 1;
     total += addToShopping(r.ingredients, { recipe: r, factor }).added;
   }
-  toast(`${total} ingredienti aggiunti da ${entries.length} pasti`);
+  toast(`${total} ${total === 1 ? 'ingrediente aggiunto' : 'ingredienti aggiunti'} da ${entries.length} ${entries.length === 1 ? 'pasto' : 'pasti'}`);
 }
 
 // ===================== MENU SETTIMANALE =====================
 const MEALS = [['pranzo', 'Pranzo'], ['cena', 'Cena']];
-const planState = { week: startOfWeek(new Date()) };
+const planState = { week: startOfWeek(new Date()), scrolled: false };
 const planPrefs = () => ({ meals: 'both', style: 'varieta', ...(store.state.settings.planPrefs || {}) });
 const MAIN_ICON = { pasta: '🍝', carne: '🥩', pesce: '🐟', veg: '🥦' };
 
@@ -464,10 +484,9 @@ export function planView(el) {
       </div>
     </div>
     <div class="row mb">
-      <button class="btn primary" data-act="auto">✨ Compila automaticamente</button>
-      <button class="btn" data-act="shop">🛒 Crea lista della spesa</button>
-      ${prevEntries.length ? `<button class="btn" data-act="copy-prev">📋 Copia la settimana scorsa (${prevEntries.length} pasti)</button>` : ''}
-      ${entries.length ? '<button class="btn ghost danger" data-act="clear">Svuota settimana</button>' : ''}
+      <button class="btn primary" data-act="auto">Compila automaticamente</button>
+      <button class="btn" data-act="shop">Crea lista della spesa</button>
+      ${prevEntries.length || entries.length ? '<button class="btn icon" data-act="more" aria-label="Altre azioni del menu">⋯</button>' : ''}
     </div>
     <p class="small muted drag-hint">Trascina un piatto su un altro giorno o pasto per spostarlo.</p>
     <div class="week">${days.map((d, i) => {
@@ -477,13 +496,19 @@ export function planView(el) {
           ${entries.filter((p) => p.date === iso && p.meal === k).map((p) => {
             const r = p.recipeId && store.get('recipes', p.recipeId);
             const name = r ? r.title : (p.title || '?');
-            return `<div class="plan-item" data-id="${p.id}" draggable="true">${r ? `<a href="#/r/${r.id}" draggable="false">${esc(recipeEmoji(r))} ${esc(r.title)}</a>` : `<a>${esc(name)}</a>`}${r ? `<button data-swap title="Proponi un altro piatto" aria-label="Cambia ${esc(name)} con un altro piatto">↻</button>` : ''}<button data-del title="Togli dal menu" aria-label="Togli ${esc(name)} dal menu">✕</button></div>`;
+            return `<div class="plan-item" data-id="${p.id}" draggable="true">${r ? `<a href="#/r/${r.id}" draggable="false">${esc(recipeEmoji(r))} ${esc(r.title)}</a>` : `<span class="free">${esc(name)}</span>`}${r ? `<button data-swap title="Proponi un altro piatto" aria-label="Cambia ${esc(name)} con un altro piatto">↻</button>` : ''}<button data-del title="Togli dal menu" aria-label="Togli ${esc(name)} dal menu">✕</button><button class="pi-more" data-pmore aria-label="Azioni per ${esc(name)}">⋯</button></div>`;
           }).join('')}
           <button class="add-slot" data-add="${iso}|${k}" aria-label="Aggiungi ${label.toLowerCase()} di ${DAY_NAMES[i].toLowerCase()}">＋ Aggiungi</button></div>`).join('')}
       </div>`;
     }).join('')}</div>`;
 
   const redraw = () => planView(fresh(el));
+  // Sul telefono la settimana corrente si apre sul giorno di oggi
+  if (!planState.scrolled && matchMedia('(max-width: 760px)').matches) {
+    planState.scrolled = true;
+    const t = el.querySelector('.day.today');
+    if (t && t.previousElementSibling) setTimeout(() => t.scrollIntoView({ block: 'start' }), 0);
+  }
   // Trascinamento (PC): sposta un piatto su un altro giorno o pasto
   let dragId = null;
   el.addEventListener('dragstart', (e) => {
@@ -514,13 +539,19 @@ export function planView(el) {
     const w = e.target.closest('[data-w]');
     if (w) { planState.week = +w.dataset.w === 0 ? startOfWeek(new Date()) : addDays(planState.week, 7 * +w.dataset.w); redraw(); return; }
     const del = e.target.closest('[data-del]');
-    if (del) { store.remove('plan', del.closest('[data-id]').dataset.id); redraw(); return; }
+    if (del) {
+      const p = store.get('plan', del.closest('[data-id]').dataset.id);
+      if (p) removeWithUndo([p], 'Piatto tolto dal menu', 'plan');
+      redraw(); return;
+    }
+    const pm = e.target.closest('[data-pmore]');
+    if (pm) { if (await planItemMenu(pm.closest('[data-id]').dataset.id, days, entries)) redraw(); return; }
     const swap = e.target.closest('[data-swap]');
     if (swap) { swapMeal(swap.closest('[data-id]').dataset.id, entries); redraw(); return; }
     const add = e.target.closest('[data-add]');
     if (add) {
       const [date, meal] = add.dataset.add.split('|');
-      const res = await pickRecipe(`${DAY_NAMES[(new Date(date + 'T00:00').getDay() + 6) % 7]} – ${meal}`);
+      const res = await pickRecipe(`${DAY_NAMES[(new Date(date + 'T00:00').getDay() + 6) % 7]} – ${meal}`, { inWeek: new Set(entries.map((p) => p.recipeId).filter(Boolean)) });
       if (res?.recipe) store.upsert('plan', { date, meal, recipeId: res.recipe.id, servings: res.recipe.servings });
       else if (res?.free) store.upsert('plan', { date, meal, title: res.free });
       redraw();
@@ -528,15 +559,67 @@ export function planView(el) {
     }
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'shop') await shopFromWeek(ws);
-    else if (a === 'copy-prev') {
+    else if (a === 'more') {
+      const m = openModal(`
+        <header><h2>Menu della settimana</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+        <div class="mbody"><ul class="pick-list">
+          ${prevEntries.length ? `<li><button data-m="copy-prev">📋 Copia la settimana scorsa (${prevEntries.length} ${prevEntries.length === 1 ? 'pasto' : 'pasti'})</button></li>` : ''}
+          ${entries.length ? '<li><button data-m="clear" style="color:var(--danger)">🗑️ Svuota questa settimana</button></li>' : ''}
+        </ul></div>`);
+      const pick = await new Promise((res) => { m.el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-m]'); if (b) { m.close(); res(b.dataset.m); } }); });
+      return act(pick);
+    }
+    else return act(a);
+  });
+  async function act(a) {
+    if (a === 'copy-prev') {
       const copies = prevEntries.map(({ id, createdAt, updatedAt, ...rest }) => ({ ...rest, date: isoDate(addDays(new Date(rest.date + 'T00:00'), 7)) }));
       store.upsertMany('plan', copies);
       toast(`${copies.length} ${copies.length === 1 ? 'pasto copiato' : 'pasti copiati'} dalla settimana scorsa`, 6000,
         { label: 'Annulla', fn: () => { store.removeMany('plan', copies.map((c) => c.id)); refreshView(); } });
       redraw();
     }
-    else if (a === 'clear') { if (await confirmDialog('Rimuovere tutti i pasti di questa settimana?', 'Svuota', true)) { store.removeMany('plan', entries.map((p) => p.id)); redraw(); } }
+    else if (a === 'clear') { if (await confirmDialog('Togliere tutti i pasti di questa settimana? Potrai annullare subito dopo.', 'Svuota', true)) { removeWithUndo(entries, 'Settimana svuotata', 'plan'); redraw(); } }
     else if (a === 'auto') { if (await autoFillDialog(days, entries)) redraw(); }
+  }
+}
+
+/** Azioni di un piatto del menu (telefono): apri, cambia, sposta, togli. Restituisce true se ha cambiato qualcosa. */
+function planItemMenu(id, days, entries) {
+  const p = store.get('plan', id);
+  if (!p) return Promise.resolve(false);
+  const r = p.recipeId && store.get('recipes', p.recipeId);
+  const name = r ? r.title : (p.title || '?');
+  const m = openModal(`
+    <header><h2>${esc(name)}</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+    <div class="mbody stack">
+      <ul class="pick-list">
+        ${r ? `<li><button data-m="open">📖 Apri la ricetta</button></li><li><button data-m="swap">↻ Proponi un altro piatto</button></li>` : ''}
+        <li><button data-m="del" style="color:var(--danger)">✕ Togli dal menu</button></li>
+      </ul>
+      <div><div class="opt-lab">Sposta a</div>
+        <div class="row nowrap"><select id="mv-day" aria-label="Giorno">${days.map((d, i) => `<option value="${isoDate(d)}" ${isoDate(d) === p.date ? 'selected' : ''}>${DAY_NAMES[i]} ${d.getDate()}</option>`).join('')}</select>
+        <select id="mv-meal" aria-label="Pasto">${MEALS.map(([k, l]) => `<option value="${k}" ${k === p.meal ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button class="btn primary" data-m="move">Sposta</button></div></div>
+    </div>`);
+  return new Promise((resolve) => {
+    m.el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-m]');
+      if (!b) return;
+      const act = b.dataset.m;
+      if (act === 'move') {
+        const date = m.el.querySelector('#mv-day').value, meal = m.el.querySelector('#mv-meal').value;
+        m.close();
+        if (date === p.date && meal === p.meal) return resolve(false);
+        store.upsert('plan', { ...p, date, meal });
+        toast(`Spostato a ${m.el.querySelector('#mv-day').selectedOptions[0].text.toLowerCase()}, ${meal}`);
+        return resolve(true);
+      }
+      m.close();
+      if (act === 'open') { location.hash = '#/r/' + r.id; resolve(false); }
+      else if (act === 'swap') { swapMeal(id, entries); resolve(true); }
+      else if (act === 'del') { removeWithUndo([p], 'Piatto tolto dal menu', 'plan'); resolve(true); }
+    });
   });
 }
 
@@ -552,7 +635,7 @@ function autoFillDialog(days, entries) {
     const free = (meal) => isos.filter((d) => d >= today && !entries.some((p) => p.date === d && p.meal === meal)).length;
     let done = false;
     const m = openModal(`
-      <header><h2>✨ Compila il menu</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
+      <header><h2>Compila il menu</h2><button class="btn ghost icon" data-close aria-label="Chiudi">✕</button></header>
       <div class="mbody stack">
         <div><div class="opt-lab">Quali pasti</div>
           <div class="seg" data-g="meals">
@@ -567,7 +650,7 @@ function autoFillDialog(days, entries) {
         <p class="small muted" style="margin:0">Riempie solo i pasti vuoti${isos[6] >= today ? (isos[0] < today ? ', da oggi a domenica' : '') : ''}. A pranzo preferisce i primi, a cena i secondi; sceglie ricette ben votate, di stagione e non cucinate di recente, evitando di ripeterle nella settimana.</p>
         <p class="fill-warn small" data-warn role="status" hidden></p>
       </div>
-      <footer><button class="btn" data-close>Annulla</button><button class="btn primary" data-go>✨ Compila</button></footer>`,
+      <footer><button class="btn" data-close>Annulla</button><button class="btn primary" data-go>Compila</button></footer>`,
     { onClose: () => resolve(done) });
     const sel = { ...prefs };
     // Avvisa prima di compilare se le ricette del tipo scelto non bastano a coprire i pasti liberi
@@ -699,7 +782,7 @@ export function settingsView(el) {
       </ol>
       <div class="row">
         <button class="btn wa" data-act="setup-wa">${WA_ICON} Invia il link su WhatsApp</button>
-        <button class="btn" data-act="setup-copy">🔗 Copia il link</button>
+        <button class="btn" data-act="setup-copy">Copia il link</button>
       </div>
       <p class="small muted" style="margin:0">Il link contiene solo utente e nome del repository, mai il token.</p>`
       : '<p class="small muted" style="margin:0">Prima collega la sincronizzazione (in “Dati e sincronizzazione”, qui sotto): poi qui troverai il link da mandare all’altra persona.</p>'}
@@ -798,8 +881,8 @@ export function settingsView(el) {
     <div class="card stack">
       <h3>📥 Importare ricette dal web</h3>
       <p class="small" style="margin:0"><b>Su PC:</b> trascina questo pulsante nella barra dei preferiti. Quando sei su una pagina con una ricetta, cliccalo: la ricetta si apre nel Ricettario pronta da salvare (puoi anche selezionare prima il testo da importare).</p>
-      <div><a class="bookmarklet" href="${esc(bookmarklet)}" onclick="event.preventDefault();alert('Trascina questo pulsante nella barra dei preferiti del browser.')">🍝 Salva nel Ricettario</a></div>
-      <p class="small" style="margin:0"><b>Su Android:</b> installa l’app (vedi sotto), poi in Chrome apri una ricetta e usa <i>Condividi → Ricettario</i>.</p>
+      <div><a class="bookmarklet" href="${esc(bookmarklet)}" data-bm-hint>🍝 Salva nel Ricettario</a></div>
+      <p class="small" style="margin:0"><b>Su Android:</b> installa l’app (vedi sopra), poi in Chrome apri una ricetta e usa <i>Condividi → Ricettario</i>.</p>
     </div>
 
 
@@ -813,6 +896,13 @@ export function settingsView(el) {
     </details>
     <p class="small muted center">Ricettario · i tuoi dati restano tuoi</p>`;
 
+  if (!isConfigured()) {
+    // Finché la sincronizzazione non è configurata, è la prima cosa da fare: la sezione va in cima
+    const hs = [...el.querySelectorAll(':scope > h2.group-h')];
+    const fam = hs.find((h) => h.textContent.startsWith('Famiglia')), dati = hs.find((h) => h.textContent.startsWith('Dati'));
+    if (fam && dati) { const move = [dati]; for (let n = dati.nextElementSibling; n && !n.matches('h2.group-h, details'); n = n.nextElementSibling) move.push(n); fam.before(...move); }
+  }
+  el.querySelector('[data-bm-hint]')?.addEventListener('click', (e) => { e.preventDefault(); toast('Trascina questo pulsante nella barra dei preferiti del browser: non va cliccato qui.', 6000); });
   const form = el.querySelector('#gh');
   const readForm = () => {
     const f = new FormData(form);

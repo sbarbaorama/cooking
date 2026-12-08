@@ -29,7 +29,7 @@ function showUpdateBanner() {
   const bar = document.createElement('div');
   bar.id = 'update-bar';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = '<span>✨ È disponibile una nuova versione del Ricettario</span><button type="button" class="btn sm">Aggiorna</button>';
+  bar.innerHTML = '<span>È disponibile una nuova versione del Ricettario</span><button type="button" class="btn sm">Aggiorna</button>';
   bar.querySelector('button').addEventListener('click', () => location.reload());
   document.body.append(bar);
 }

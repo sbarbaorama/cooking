@@ -120,7 +120,7 @@ h3 { font-size: 1.02rem; font-weight: 700; }
 .nav .ico { width: 22px; height: 22px; display: grid; place-items: center; flex: none; }
 .nav .ico svg { width: 22px; height: 22px; }
 .nav .badge {
-  margin-left: auto; background: var(--accent); color: #fff; font-size: .75rem; border-radius: 99px; padding: 1px 8px; font-weight: 700;
+  margin-left: auto; background: var(--accent); color: var(--on-accent); font-size: .75rem; border-radius: 99px; padding: 1px 8px; font-weight: 700;
 }
 .nav-foot { margin-top: auto; }
 .lbl-m { display: none; }
@@ -144,7 +144,8 @@ h3 { font-size: 1.02rem; font-weight: 700; }
   flex: 1; margin-left: var(--nav-w); padding: 34px 40px 110px; max-width: calc(1220px + var(--nav-w)); outline: none; min-width: 0;
 }
 .view > div { animation: rise .25s ease-out; }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+/* Solo opacità: un transform qui farebbe da riferimento alle barre position:fixed e le sposterebbe */
+@keyframes rise { from { opacity: 0; } }
 
 @media (max-width: 899px) {
   .nav {
@@ -245,7 +246,7 @@ label.field > span { display: block; font-size: .76rem; font-weight: 700; color:
 .chip.on { background: var(--sea); border-color: var(--sea); color: #fff; }
 :root[data-theme="dark"] .chip.on { color: #0b1218; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip.on { color: #0b1218; } }
-.chip.ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.chip.ok { background: var(--ok-soft); border-color: transparent; color: var(--ok-ink); }
 .chip.miss { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
 .chip.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
 .chip .x { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 2px; font-size: 1rem; line-height: 1; opacity: .6; }
@@ -262,7 +263,7 @@ label.field > span { display: block; font-size: .76rem; font-weight: 700; color:
 .empty { text-align: center; padding: 56px 20px; color: var(--muted); }
 .empty .big {
   font-size: 2.6rem; display: grid; place-items: center; width: 100px; height: 100px; margin: 0 auto 16px; border-radius: 50%;
-  background: radial-gradient(circle, var(--lemon-soft) 58%, transparent 59%), repeating-conic-gradient(var(--accent-soft) 0 10deg, transparent 10deg 20deg);
+  background: var(--surface-2);
 }
 .empty h1 { color: var(--text); }
 
@@ -319,16 +320,16 @@ label.field > span { display: block; font-size: .76rem; font-weight: 700; color:
 .ing-list li .have { margin-left: auto; font-size: .75rem; white-space: nowrap; }
 
 /* Caselle rotonde per ingredienti e spesa */
-.ing-list input[type=checkbox], .shop-item input[type=checkbox] {
+.ing-list input[type=checkbox], .shop-item input[type=checkbox], .cook-main input[type=checkbox] {
   appearance: none; -webkit-appearance: none; flex: none; margin: 1px 0 0; cursor: pointer;
   width: 22px; height: 22px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--muted) 55%, transparent); background: var(--surface);
   display: grid; place-items: center; transition: background .15s, border-color .15s;
 }
-.ing-list input[type=checkbox]::after, .shop-item input[type=checkbox]::after {
+.ing-list input[type=checkbox]::after, .shop-item input[type=checkbox]::after, .cook-main input[type=checkbox]::after {
   content: ""; width: 10px; height: 5px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: translateY(-1px) rotate(-45deg) scale(0); transition: transform .15s;
 }
-.ing-list input[type=checkbox]:checked, .shop-item input[type=checkbox]:checked { background: var(--olive); border-color: var(--olive); }
-.ing-list input[type=checkbox]:checked::after, .shop-item input[type=checkbox]:checked::after { transform: translateY(-1px) rotate(-45deg) scale(1); }
+.ing-list input[type=checkbox]:checked, .shop-item input[type=checkbox]:checked, .cook-main input[type=checkbox]:checked { background: var(--olive); border-color: var(--olive); }
+.ing-list input[type=checkbox]:checked::after, .shop-item input[type=checkbox]:checked::after, .cook-main input[type=checkbox]:checked::after { transform: translateY(-1px) rotate(-45deg) scale(1); }
 
 .steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
 .steps li { counter-increment: step; position: relative; padding: 5px 0 20px 52px; }
@@ -345,7 +346,7 @@ label.field > span { display: block; font-size: .76rem; font-weight: 700; color:
 .steps li.done::before { background: var(--olive); content: "✓"; }
 .steps li.no-counter::before, .steps li.no-counter::after { display: none; }
 .steps li[data-step] { cursor: pointer; }
-.timer-link { border: 0; background: var(--lemon-soft); color: var(--warn); border-radius: 8px; padding: 1px 7px; font: inherit; font-size: .9em; cursor: pointer; font-weight: 700; }
+.timer-link { border: 0; background: var(--lemon-soft); color: var(--timer-ink); border-radius: 8px; padding: 1px 7px; font: inherit; font-size: .9em; cursor: pointer; font-weight: 700; }
 .timer-link:hover { background: var(--lemon); color: #1d2a35; }
 .servings { display: inline-flex; align-items: center; gap: 4px; background: var(--surface-2); border-radius: 99px; padding: 3px; }
 .servings button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--surface); cursor: pointer; font-size: 1.1rem; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
@@ -511,7 +512,7 @@ label.shop-item { align-items: center; gap: 12px; padding: 12px 8px 12px 14px; m
 .plan-item a { flex: 1; color: var(--text); text-decoration: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-item button { border: 0; background: none; cursor: pointer; color: var(--muted); }
 .add-slot { border: 1.5px dashed var(--border); background: none; border-radius: 10px; width: 100%; padding: 3px; color: var(--muted); cursor: pointer; margin-top: 4px; font: inherit; font-size: .82rem; }
-.add-slot:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.add-slot:hover { border-color: var(--accent); color: var(--accent-2); background: var(--accent-soft); }
 
 /* ===== Modale ===== */
 .modal-back { position: fixed; inset: 0; background: rgba(14, 24, 34, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); z-index: 70; display: grid; place-items: center; padding: 16px; animation: fade .15s; }
@@ -610,7 +611,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
 .btn.icon .plus { position: absolute; right: 4px; bottom: 2px; font-size: .7rem; font-weight: 800; color: #25d366; }
 .btn.icon svg { color: #25d366; }
 
-.toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: 14px; padding-right: 8px; text-align: left; }
+.toast.has-action { pointer-events: none; display: flex; align-items: center; gap: 14px; padding-right: 8px; text-align: left; }
 .toast button {
   flex: none; border: 0; border-radius: 10px; min-height: 40px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer;
   background: var(--lemon); color: #1d2a35;
@@ -893,7 +894,7 @@ button.prep-time:hover { color: var(--accent); }
   .week-nav [data-w="0"] { flex: 1; }
 }
 .plan-item { align-items: center; padding: 2px 2px 2px 9px; }
-.plan-item button { width: 40px; height: 40px; border-radius: 10px; font-size: 1rem; opacity: 1 !important; }
+.plan-item button { width: 40px; height: 40px; border-radius: 10px; font-size: 1rem; }
 .plan-item[draggable="true"] { cursor: grab; }
 .plan-item.dragging { opacity: .45; }
 .meal-slot.drop-on { outline: 2px dashed var(--accent); outline-offset: 3px; border-radius: 10px; }
@@ -916,3 +917,119 @@ button.prep-time:hover { color: var(--accent); }
 
 /* Testi lunghi in Altro: righe leggibili */
 .group-h ~ .card p, .group-h ~ .card li, .group-h ~ .card .field-help { max-width: 60ch; text-wrap: pretty; }
+
+/* ===== Affidabilità: avvisi e timer ===== */
+/* Solo l'avviso visibile riceve i tocchi */
+.toast.show.has-action { pointer-events: auto; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* La durata nel testo mostra il conto alla rovescia del suo timer */
+.timer-link.running { background: var(--sea-deep); color: #fff; }
+.timer-link.running::after { content: ' · ' attr(data-left); font-variant-numeric: tabular-nums; }
+.timer.flash { outline: 3px solid var(--lemon); outline-offset: 2px; }
+.cook-nowake { margin: 6px 0 0; font-size: .85rem; color: var(--muted); }
+
+/* ===== Revisione 2: layout ===== */
+/* Ricetta: tempi, difficoltà e calorie in una riga; il resto in "Dettagli" */
+.facts-line { display: flex; flex-wrap: wrap; gap: 4px 0; margin: 12px 0 6px; font-weight: 600; }
+.facts-line > * + *::before { content: '·'; margin: 0 10px; color: var(--muted); font-weight: 400; }
+.facts-line > * { white-space: nowrap; }
+.kcal-btn { color: inherit; font-weight: 600; text-decoration-style: dashed; }
+.rinfo { margin-top: 6px; }
+.rinfo > summary { cursor: pointer; color: var(--sea); font-weight: 600; min-height: 44px; display: flex; align-items: center; gap: 4px; width: max-content; max-width: 100%; }
+.rinfo > summary .muted { font-weight: 400; }
+.rinfo[open] > summary { margin-bottom: 4px; }
+
+/* Modalità cucina: il passaggio parte dall'alto, con il numero come occhiello */
+.cook-body { justify-content: flex-start; padding-top: clamp(8px, 4vh, 40px); }
+.cook-step { font-size: clamp(1.7rem, 3.6vw, 2.3rem); }
+
+/* Barra "Inizia a cucinare" (telefono): una superficie unica, non due pulsanti sospesi */
+@media (max-width: 899px) {
+  .cook-bar { left: 0; right: 0; bottom: 0 !important; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border); }
+  .cook-bar .btn { box-shadow: none; }
+}
+
+/* Menu: 7 colonne da 1200px; nomi fino a 3 righe; pulsanti al passaggio del mouse */
+@media (min-width: 1200px) { .week { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+.plan-item a, .plan-item .free { flex: 1; min-width: 0; color: var(--text); text-decoration: none; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; padding: 4px 0; }
+.plan-item .pi-more { display: none; }
+@media (hover: none) {
+  .plan-item [data-swap], .plan-item [data-del] { display: none; }
+  .plan-item .pi-more { display: inline-grid; place-items: center; }
+}
+/* Con il mouse ↻ e ✕ compaiono sopra il nome, che così usa tutta la larghezza */
+@media (hover: hover) {
+  .plan-item { position: relative; }
+  .plan-item [data-swap], .plan-item [data-del] { position: absolute; top: 3px; width: 28px; height: 28px; background: var(--surface); box-shadow: var(--shadow); }
+  .plan-item [data-del] { right: 3px; }
+  .plan-item [data-swap] { right: 34px; }
+  .plan-item button:hover { background: var(--surface-2); }
+}
+@media (min-width: 1200px) { .week { gap: 8px; } .week .day { padding: 10px; } .plan-item { padding-right: 6px; } }
+@media (max-width: 760px) {
+  .week { gap: 8px; }
+  .day { padding: 10px 12px; min-height: 0; }
+  .meal-slot { margin-top: 6px; display: grid; grid-template-columns: 4.2rem 1fr; align-items: start; gap: 0 8px; }
+  .meal-slot .lab { padding-top: 14px; grid-row: span 9; }
+  .meal-slot > :not(.lab) { grid-column: 2; }
+  .day.today { scroll-margin-top: 12px; }
+}
+/* Su PC "Eventi" è già nella barra laterale */
+@media (min-width: 900px) { .tabs.switch { display: none; } }
+
+/* ===== Revisione 2: adattamento ===== */
+/* Scelta ricetta: nome, poi categoria · tempo · ultima volta */
+.pick-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pick-list li button .pick-t .small { padding-left: 0; margin: 0; flex-basis: auto; }
+.pick-t .chip { align-self: flex-start; font-size: .75rem; padding: 1px 8px; margin: 2px 0; background: var(--lemon-soft); border-color: transparent; }
+.pick-tip { margin: 8px 2px 0; }
+/* Importa: testo introduttivo leggibile, riquadro che cresce, pulsante sempre a portata */
+.lead-p { margin: 0; max-width: 65ch; }
+textarea.autogrow { min-height: 9.5em; resize: vertical; }
+@media (max-width: 899px) {
+  .sticky-actions { position: sticky; bottom: calc(var(--bottom-h) + 18px + env(safe-area-inset-bottom)); z-index: 5; padding: 8px 0; background: var(--surface); }
+  /* Con la tastiera aperta l'avviso va in alto, dove resta visibile */
+  body:has(.view input:focus, .view textarea:focus) #toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); }
+}
+/* Tag: i più usati, gli altri a richiesta */
+.tag-row:not(.all) .more-tag { display: none; }
+.tag-more { border-style: dashed; color: var(--sea); }
+
+/* ===== Revisione 2: stato ===== */
+/* Puntino su "Altro": modifiche da inviare (giallo) o errore di sincronizzazione (rosso) */
+.nav a[data-nav="settings"] .ico { position: relative; }
+.nav a.attn .ico::after { content: ''; position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--lemon); box-shadow: 0 0 0 2px var(--nav-bg); }
+.nav a.attn-err .ico::after { background: var(--danger); }
+
+/* ===== Revisione 2: miniature ===== */
+/* Senza foto: l'emoji scelta, o le iniziali del piatto su un colore per categoria */
+.tint-0 { --tb: var(--accent-soft); --tf: var(--accent); }
+.tint-1 { --tb: var(--sea-soft); --tf: var(--sea); }
+.tint-2 { --tb: var(--olive-soft); --tf: var(--olive); }
+.tint-3 { --tb: var(--lemon-soft); --tf: #7a5200; }
+.tint-4 { --tb: var(--danger-soft, #f6dcd8); --tf: var(--danger); }
+.tint-5 { --tb: color-mix(in srgb, var(--accent-soft) 55%, var(--lemon-soft)); --tf: var(--accent-2); }
+:root[data-theme="dark"] .tint-3 { --tf: var(--lemon); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tint-3 { --tf: var(--lemon); } }
+.rcard .thumb[class*="tint-"], .sugg .thumb[class*="tint-"], .detail-hero .photo.no-photo[class*="tint-"] {
+  background: radial-gradient(circle, transparent 0 9px, var(--tile) 10px 11.5px, transparent 12.5px) 0 0 / 30px 30px, var(--tb);
+}
+.thumb .ini, .photo .ini { font-family: var(--serif); font-weight: 600; color: var(--tf); font-size: 2.2rem; letter-spacing: .02em; line-height: 1; }
+.sugg .thumb .ini { font-size: 1.5rem; }
+.detail-hero .photo .ini { font-size: 2.6rem; }
+/* Editor: scelta del simbolo */
+.emoji-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.emoji-pick button { min-width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 1.3rem; cursor: pointer; padding: 0 8px; }
+.emoji-pick button[data-emoji=""] { font-size: .85rem; font-weight: 600; color: var(--muted); }
+.emoji-pick button[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.emoji-pick input { width: 5.5em; height: 44px; text-align: center; font-size: 1.2rem; }
+
+/* ===== Revisione 2: rifinitura ===== */
+:root { --timer-ink: #7a5200; --ok-ink: #44602a; }
+:root[data-theme="dark"] { --timer-ink: var(--lemon); --ok-ink: var(--olive); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --timer-ink: var(--lemon); --ok-ink: var(--olive); } }
+.cook-main input[type=checkbox] { width: 26px; height: 26px; }
+.cook-main input[type=checkbox]::after { width: 12px; height: 6px; }
+.stars button { min-width: 44px; min-height: 44px; font-size: 1.5rem; }

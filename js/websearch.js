@@ -44,7 +44,7 @@ export function webSearchPanel(el, init = {}, { onLink } = {}) {
           <div class="add-row"><div class="search grow"><input type="search" id="wq" aria-label="Cerca ricette sul web" placeholder="Es. parmigiana di melanzane, torta di mele…" value="${esc(st.q)}" autocomplete="off" enterkeyhint="search"></div>
             <button class="btn primary" data-act="go">🔎 Cerca</button></div>`
         : `
-          <div class="add-row"><input type="text" id="wi" placeholder="Aggiungi un ingrediente (es. zucca) e premi Invio" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="addi">＋</button></div>
+          <div class="add-row"><input type="text" id="wi" placeholder="Es. zucca" aria-label="Aggiungi un ingrediente" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="addi">＋</button></div>
           <div class="chips">${st.ings.length ? st.ings.map((n, i) => `<span class="chip on">${esc(n)} <button class="x" data-rm="${i}" aria-label="Togli ${esc(n)}">×</button></span>`).join('') : '<span class="small muted">Nessun ingrediente scelto.</span>'}</div>
           ${pantry.length ? `<details class="small"${st.ings.length ? '' : ' open'}><summary>Dalla dispensa</summary><div class="chips" style="margin-top:8px">${pantry.filter((n) => !st.ings.includes(n)).map((n) => `<button class="chip" data-addp="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div></details>` : ''}
           <div><button class="btn primary" data-act="go" ${st.ings.length ? '' : 'disabled'}>🔎 Cerca ricette con ${st.ings.length ? st.ings.length : ''} ${st.ings.length === 1 ? 'ingrediente' : 'ingredienti'}</button></div>`}
@@ -59,7 +59,7 @@ export function webSearchPanel(el, init = {}, { onLink } = {}) {
           <li><b>PC:</b> clicca il pulsante <i>Salva nel Ricettario</i> nella barra dei preferiti (lo trovi in <a href="#/settings">Altro</a>).</li>
           <li><b>Oppure</b> copia il link della pagina e torna qui:</li>
         </ul>
-        <div><button class="btn" data-act="clip">📋 Ho copiato il link: importa</button></div>
+        <div><button class="btn" data-act="clip">Ho copiato il link: importa</button></div>
       </div>`;
     el.querySelector('#wq')?.focus();
   };

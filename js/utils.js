@@ -60,6 +60,12 @@ let toastTimer;
  * Mostra un messaggio temporaneo. Con `action` ({ label, fn }) compare un pulsante,
  * ad esempio "Annulla" dopo un'eliminazione.
  */
+/** Chiude l'avviso e toglie l'eventuale pulsante, così non resta un "Annulla" invisibile da toccare. */
+function hideToast(el) {
+  el.classList.remove('show'); // senza .show non riceve più tocchi (vedi CSS)
+  setTimeout(() => { if (!el.classList.contains('show')) { el.classList.remove('has-action'); el.querySelector('button')?.remove(); } }, 300);
+}
+
 export function toast(msg, ms = 2600, action = null) {
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -68,12 +74,12 @@ export function toast(msg, ms = 2600, action = null) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = action.label;
-    b.onclick = () => { clearTimeout(toastTimer); el.classList.remove('show'); action.fn(); };
+    b.onclick = () => { clearTimeout(toastTimer); hideToast(el); action.fn(); };
     el.append(b);
   }
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), action ? Math.max(ms, 5000) : ms);
+  toastTimer = setTimeout(() => hideToast(el), action ? Math.max(ms, 5000) : ms);
 }
 
 /** Mostra un errore sotto un campo (dopo `after`, di default il campo stesso) e lo annuncia; sparisce quando l'utente corregge. */
@@ -97,8 +103,11 @@ export function fieldError(input, msg, after = input) {
 // Un avviso con azione (es. "Annulla") riguarda la schermata da cui è partito: chiudilo quando si cambia schermata
 window.addEventListener('hashchange', () => {
   const el = document.getElementById('toast');
-  if (el?.classList.contains('has-action')) { clearTimeout(toastTimer); el.classList.remove('show'); }
+  if (el?.classList.contains('has-action')) { clearTimeout(toastTimer); hideToast(el); }
 });
+
+/** Schermata con modifiche non salvate: `dirty()` restituisce true se uscire le perderebbe. */
+export const leaveGuard = { dirty: null };
 
 /** Ridisegna la schermata corrente (usato dopo un "Annulla"). */
 export function refreshView() {
@@ -132,8 +141,29 @@ export function download(filename, text, type = 'application/json') {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
-/** Emoji di fallback in base alla categoria/titolo della ricetta. */
+/** Emoji della ricetta: quella scelta nell'editor, altrimenti una in base a categoria/titolo. */
 export function recipeEmoji(r) {
+  return r.emoji || autoEmoji(r) || '🍽️';
+}
+
+/** Miniatura senza foto: l'emoji scelta, altrimenti le iniziali del piatto (vedi recipeTint per il colore). */
+export function thumbFace(r) {
+  if (r.emoji) return `<span class="face">${esc(r.emoji)}</span>`;
+  const skip = new Set(['di', 'del', 'della', 'dei', 'delle', 'al', 'alla', 'alle', 'ai', 'allo', 'con', 'e', 'in', 'a', 'da', 'la', 'il', 'lo', 'le', 'gli', 'i', 'un', 'una', 'per', 'su', 'all', 'dell', 'nell', 'sull']);
+  const words = String(r.title || '').replace(/[^\p{L}\s']/gu, ' ').split(/[\s']+/).filter((w) => w && !skip.has(w.toLowerCase()));
+  const ini = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
+  return `<span class="ini" aria-hidden="true">${esc(ini)}</span>`;
+}
+
+/** Colore della miniatura: lo stesso per tutte le ricette di una categoria. */
+export function recipeTint(r) {
+  const k = String(r.category || r.title || '').toLowerCase();
+  let h = 0;
+  for (const ch of k) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return 'tint-' + (h % 6);
+}
+
+function autoEmoji(r) {
   const s = `${r.category || ''} ${r.title || ''} ${(r.tags || []).join(' ')}`.toLowerCase();
   const map = [
     [/pizza|focacc/, '🍕'], [/pasta|spaghett|penne|lasagn|tagliatell|gnocch|risott|riso/, '🍝'], [/torta|dolce|dessert|biscott|crostat|tiramis|cioccolat/, '🍰'],
@@ -142,7 +172,7 @@ export function recipeEmoji(r) {
     [/uov|frittat|omelette/, '🍳'], [/verdur|contorn|zucchin|melanzan|patat/, '🥦'], [/cocktail|bevand|drink|smoothie/, '🍹'],
   ];
   for (const [re, e] of map) if (re.test(s)) return e;
-  return '🍽️';
+  return '';
 }
 
 /** Mostra una finestra di conferma; restituisce una Promise<boolean>. */

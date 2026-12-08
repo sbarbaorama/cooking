@@ -496,7 +496,7 @@ export function eventView(el, id) {
         </div>
       </div>
       <div class="row ev-actions">
-        <button class="btn" data-act="edit">✏️ Modifica</button>
+        <button class="btn" data-act="edit">Modifica</button>
         <a class="btn" href="#/events/new?from=${ev.id}">♻️ Riusa</a>
         <a class="btn" href="#/ev/${ev.id}/menu">💌 Condividi menu</a>
         <a class="btn primary" href="#/ev/${ev.id}/spesa">🛒 Aggiungi alla spesa</a>
@@ -575,7 +575,7 @@ export function eventView(el, id) {
       saveEvent(ev);
       redraw();
     } else if (a === 'delcourse' && course) {
-      if (course.dishes.length && !(await confirmDialog(`Eliminare la portata “${course.name}” e i suoi ${course.dishes.length} piatti?`, 'Elimina', true))) return;
+      if (course.dishes.length && !(await confirmDialog(`Eliminare la portata “${course.name}” e ${course.dishes.length === 1 ? 'il suo piatto' : `i suoi ${course.dishes.length} piatti`}?`, 'Elimina', true))) return;
       ev.courses = ev.courses.filter((c) => c !== course);
       saveEvent(ev);
       redraw();
@@ -786,7 +786,7 @@ export function eventShopView(el, id) {
     saveEvent(ev);
     shopSel.delete(id);
     location.hash = '#/ev/' + ev.id;
-    toast(`${count} prodotti aggiunti alla spesa`, 5000, { label: 'Apri la lista', fn: () => { location.hash = '#/shopping'; } });
+    toast(`${count} ${count === 1 ? 'prodotto aggiunto' : 'prodotti aggiunti'} alla spesa`, 5000, { label: 'Apri la lista', fn: () => { location.hash = '#/shopping'; } });
   });
 }
 
@@ -828,7 +828,7 @@ export function eventMenuView(el, id) {
       <div class="chips no-print" style="justify-content:center">${CARD_STYLES.map(([k, l]) => `<button class="chip ${k === style ? 'on' : ''}" data-style="${k}">${l}</button>`).join('')}</div>
       <div class="row no-print" style="justify-content:center">
         <button class="btn wa" data-act="wa">${WA_ICON} Invia su WhatsApp</button>
-        <button class="btn" data-act="copy">📋 Copia testo</button>
+        <button class="btn" data-act="copy">Copia testo</button>
         <button class="btn" data-act="print">🖨️ Stampa / PDF</button>
       </div>
     </div>`;
