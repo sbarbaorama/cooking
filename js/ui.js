@@ -1,7 +1,7 @@
 // Componenti condivisi: immagini, finestre, lista della spesa, timer, modalità cucina
 import * as store from './store.js';
 import * as db from './db.js';
-import { esc, uid, fmtQty, toast, recipeEmoji, now, dialogFocus, minToText, thumbFace, recipeTint } from './utils.js';
+import { esc, uid, fmtQty, toast, now, dialogFocus, minToText, thumbFace, recipeTint, miniTile } from './utils.js';
 import { parseIngredient, formatIngredient, findTimes, isGroupHeader } from './parser.js';
 import { tokens, ingredientName, prepareHave, findHave, aisleOf } from './match.js';
 import { isConfigured, downloadDataUrl } from './github.js';
@@ -89,7 +89,7 @@ export function pickRecipe(title = 'Scegli una ricetta', { allowFree = true, inW
     const draw = () => {
       const s = q.value.trim().toLowerCase();
       found = recipes.filter((r) => !s || r.title.toLowerCase().includes(s)).slice(0, 40);
-      listEl.innerHTML = found.map((r) => `<li><button data-id="${r.id}"><span>${esc(recipeEmoji(r))}</span><span class="pick-t">${esc(r.title)}${inWeek.has(r.id) ? ' <span class="chip sm">già in settimana</span>' : ''}<span class="small muted">${esc(meta(r))}</span></span></button></li>`).join('') +
+      listEl.innerHTML = found.map((r) => `<li><button data-id="${r.id}">${miniTile(r)}<span class="pick-t">${esc(r.title)}${inWeek.has(r.id) ? ' <span class="chip sm">già in settimana</span>' : ''}<span class="small muted">${esc(meta(r))}</span></span></button></li>`).join('') +
         (allowFree && s ? `<li><button data-free="1">✍️ Scrivi solo “${esc(q.value.trim())}”<span class="small muted">senza collegare una ricetta</span></button></li>` : '') +
         (!found.length && !s ? '<li class="muted small">Nessuna ricetta salvata.</li>' : '') +
         (!found.length && s && !allowFree ? '<li class="muted small">Nessuna ricetta con questo nome.</li>' : '');

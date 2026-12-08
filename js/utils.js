@@ -146,13 +146,15 @@ export function recipeEmoji(r) {
   return r.emoji || autoEmoji(r) || '🍽️';
 }
 
-/** Miniatura senza foto: l'emoji scelta, altrimenti le iniziali del piatto (vedi recipeTint per il colore). */
+/** Miniatura senza foto: la piastrella di maiolica della categoria (vedi recipeTint), con l'emoji se scelta. */
 export function thumbFace(r) {
   if (r.emoji) return `<span class="face">${esc(r.emoji)}</span>`;
-  const skip = new Set(['di', 'del', 'della', 'dei', 'delle', 'al', 'alla', 'alle', 'ai', 'allo', 'con', 'e', 'in', 'a', 'da', 'la', 'il', 'lo', 'le', 'gli', 'i', 'un', 'una', 'per', 'su', 'all', 'dell', 'nell', 'sull']);
-  const words = String(r.title || '').replace(/[^\p{L}\s']/gu, ' ').split(/[\s']+/).filter((w) => w && !skip.has(w.toLowerCase()));
-  const ini = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase();
-  return `<span class="ini" aria-hidden="true">${esc(ini)}</span>`;
+  return '';
+}
+
+/** Piastrella piccola davanti al nome (menu, scelta ricetta): l'emoji scelta, altrimenti la piastrella della categoria. */
+export function miniTile(r) {
+  return r.emoji ? `<span class="mini-face" aria-hidden="true">${esc(r.emoji)}</span>` : `<span class="mini-tile ${recipeTint(r)}" aria-hidden="true"></span>`;
 }
 
 /** Colore della miniatura: lo stesso per tutte le ricette di una categoria. */
@@ -160,7 +162,7 @@ export function recipeTint(r) {
   const k = String(r.category || r.title || '').toLowerCase();
   let h = 0;
   for (const ch of k) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return 'tint-' + (h % 6);
+  return 'tint-' + (h % 3);
 }
 
 function autoEmoji(r) {

@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "name": "Ricettario — Maiolica di Vietri",
+  "recorded": "2026-12-08",
+  "doc": "DESIGN.md",
+  "direction": ".impeccable/surfaces/index-html.md",
+  "sources": ["css/styles.css", "js/utils.js", "index.html", "icons/icon.svg", "fonts/"],
+  "themes": {
+    "light": {
+      "bg": "#f3f5f9", "surface": "#ffffff", "surface-2": "#eaeef6", "border": "#dde3ee",
+      "text": "#13254d", "muted": "#55607a",
+      "brand": "#1d4796", "brand-2": "#2a5bb8", "nav-bg": "#1d4796",
+      "accent": "#1d4796", "accent-2": "#163a7c", "accent-soft": "#e4ebf8",
+      "action": "#f2b705", "action-2": "#ffc61a", "on-action": "#13254d",
+      "olive": "#257a4b", "olive-soft": "#e1f1e7", "ok-ink": "#1d5c38",
+      "lemon-soft": "#fdf3cf", "warn": "#8a5d00", "timer-ink": "#6b4a00",
+      "danger": "#b3261e", "danger-soft": "#fadcd8",
+      "on-accent": "#ffffff", "today": "#1d4796"
+    },
+    "dark": {
+      "bg": "#0b1330", "surface": "#121d42", "surface-2": "#1a2756", "border": "#22305a",
+      "text": "#e8edf8", "muted": "#9aa8c8",
+      "brand": "#0f1a3e", "brand-2": "#24387a", "nav-bg": "#0f1a3e",
+      "accent": "#8fb0f0", "accent-2": "#b3c9f5", "accent-soft": "#1d2c60",
+      "action": "#f2b705", "action-2": "#ffc61a", "on-action": "#13254d",
+      "olive": "#6fcf97", "olive-soft": "#15352a", "ok-ink": "#6fcf97",
+      "lemon-soft": "#3a3110", "warn": "#f2c94c", "timer-ink": "#f2b705",
+      "danger": "#f2827a", "danger-soft": "#42201d",
+      "on-accent": "#0b1330", "today": "#f2b705"
+    },
+    "aliases": { "sea": "accent", "sea-soft": "accent-soft", "lemon": "action", "ok": "olive", "ok-soft": "olive-soft", "warn-soft": "lemon-soft" }
+  },
+  "roles": {
+    "shell": "brand (cobalto): barra laterale PC, fascia d'intestazione telefono, icona, theme-color",
+    "action": "action (giallo) con on-action: solo ciò che si preme per agire; eccezioni: badge/pallini di notifica, icona attiva in barra laterale, stelle, oggi nel tema scuro",
+    "done": "olive (ramina): spuntato, preso, in casa, passaggio fatto",
+    "error": "danger: errori ed eliminazioni"
+  },
+  "typography": {
+    "display": { "family": "Bricolage Grotesque", "var": "--serif", "weights": "200 800", "files": ["fonts/bricolage-grotesque-latin.woff2", "fonts/bricolage-grotesque-latin-ext.woff2"] },
+    "ui": { "family": "Manrope", "var": "--font", "weights": "200 800", "files": ["fonts/manrope-latin.woff2", "fonts/manrope-latin-ext.woff2"] },
+    "scale": {
+      "body": { "size": "16px", "lineHeight": 1.55 },
+      "h1": { "family": "display", "size": "2.1rem", "phone": "1.7rem", "phoneBand": "1.6rem", "weight": 700, "tracking": "-0.025em", "lineHeight": 1.15 },
+      "h2": { "family": "display", "size": "1.3rem", "weight": 650, "tracking": "-0.015em" },
+      "h3": { "family": "ui", "size": "1.02rem", "weight": 700 },
+      "cardTitle": { "family": "display", "size": "1.08rem", "weight": 600, "lineClamp": 3 },
+      "button": { "family": "ui", "size": "0.94rem", "weight": 600, "primaryWeight": 800 },
+      "chip": { "family": "ui", "size": "0.85rem", "weight": 500 },
+      "groupLabel": { "family": "ui", "size": "0.75rem-0.8rem", "weight": 700, "tracking": "0.08em-0.1em", "transform": "uppercase" },
+      "meta": { "family": "ui", "size": "0.78rem", "weight": 500 },
+      "navLabelPhone": { "family": "ui", "size": "0.75rem", "weight": 600, "activeWeight": 800 }
+    }
+  },
+  "radius": { "pill": "99px", "modal": "24px", "day": "18px", "card": "16px", "shopItem": "14px", "control": "12px", "sm": "10px", "checkbox": "6px", "miniTile": "5px" },
+  "shadow": {
+    "light": {
+      "rest": "0 1px 2px rgba(19,37,77,.06), 0 4px 16px -8px rgba(19,37,77,.16)",
+      "hover": "0 12px 28px -14px rgba(19,37,77,.35)",
+      "lg": "0 18px 50px -12px rgba(19,37,77,.35)"
+    },
+    "dark": {
+      "rest": "0 1px 2px rgba(0,0,0,.35), 0 6px 22px -6px rgba(0,0,0,.45)",
+      "hover": "0 14px 30px -12px rgba(0,0,0,.6)"
+    }
+  },
+  "layout": { "navWidth": "240px", "bottomBar": "64px", "phoneMax": "899px", "contentMax": "1220px", "shopMax": "780px", "minTap": "42-52px" },
+  "components": {
+    "btn": { "variants": ["primary", "ghost", "sm", "icon", "on", "danger", "wa"], "note": "wa è secondario (superficie bianca, icona verde)" },
+    "chip": { "variants": ["on", "ok", "miss", "warn", "quick"] },
+    "tabs": { "track": "surface-2", "active": "surface + accent + shadow" },
+    "seg": { "track": "surface-2", "active": "surface + accent + shadow" },
+    "rcard": { "radius": "card", "thumb": "4:3", "hoverLift": "3px" },
+    "shopItem": { "minHeight": "52px", "checked": "olive", "delete": "48px column" },
+    "day": { "radius": "18px", "today": "border + 1px ring in --today", "columns": "7 da 1200px" },
+    "bottomNav": { "activePill": "54x30 accent-soft", "iconSize": "22px" },
+    "sidebar": { "background": "brand + motif-soft 56px fading down", "active": "white 16% glass, yellow icon" },
+    "phoneHeaderBand": { "background": "linear-gradient(90deg, brand 42%, transparent 80%) over motif 56px", "minHeight": "96px", "title": "#fff 1.6rem" },
+    "icons": { "style": "SVG 24x24, stroke 1.8, round caps, currentColor" }
+  },
+  "signature": {
+    "tile": "maiolica a quattro petali (4 ellissi a tratto + bottone centrale), modulo SVG 28px",
+    "tints": {
+      "tint-0": { "light": { "ground": "#fbfbf9", "petals": "#1d4796", "button": "#f2b705", "corners": "#257a4b" }, "dark": { "ground": "#16224f", "petals": "#8fb0f0", "button": "#f2b705", "corners": "#6fcf97" } },
+      "tint-1": { "light": { "ground": "#e7f3ec", "petals": "#257a4b", "button": "#1d4796" }, "dark": { "ground": "#12302a", "petals": "#6fcf97", "button": "#8fb0f0" } },
+      "tint-2": { "light": { "ground": "#fdf3cf", "petals": "#c48f00", "button": "#1d4796" }, "dark": { "ground": "#2e2810", "petals": "#f2b705", "button": "#8fb0f0" } }
+    },
+    "assignment": "recipeTint(r): hash(category || title) % 3",
+    "tileSize": { "rcardPhone": "76px", "rcardDesktop": "112px", "sugg": "38px", "evThumb": "21px", "detailNoPhoto": "44px", "miniTile": "20px", "pickList": "28px" },
+    "motif": { "headerBand": "white 13%, 56px", "sidebar": "white 7%, 56px" },
+    "rules": [
+      "la foto vince sempre sulla piastrella",
+      "thumbFace: emoji scelta sopra la piastrella su smalto bianco con anello cobalto",
+      "miniTile: emoji scelta al posto della piastrella, altrimenti la piastrella della categoria",
+      "solo icona, guscio, miniature e biglietto del menu; mai sfondo di contenuti o pulsanti"
+    ]
+  },
+  "open": [
+    "emoji e glifi Unicode usati come icone in diverse viste",
+    "manca la scheda Stasera su Ricette",
+    "l'etichetta Menu ed eventi va su due righe nella barra in basso",
+    "colori scritti a mano fuori variabile in eventi, timer, barra di aggiornamento, biglietto del menu, shop-add, verde WhatsApp",
+    "numeri .ev-nums gialli senza essere azioni",
+    "occhielli: .ev-kicker e numero del passaggio in modalità cucina"
+  ]
+}

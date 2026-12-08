@@ -1,7 +1,7 @@
 // Schermate: dispensa e suggerimenti, lista della spesa, menu settimanale, impostazioni
 import * as store from './store.js';
 import {
-  esc, toast, confirmDialog, isoDate, addDays, startOfWeek, DAY_NAMES, fmtDateTime, download, recipeEmoji, now, WA_ICON, shareWhatsApp, refreshView, normPhone,
+  esc, toast, confirmDialog, isoDate, addDays, startOfWeek, DAY_NAMES, fmtDateTime, download, miniTile, now, WA_ICON, shareWhatsApp, refreshView, normPhone,
 } from './utils.js';
 import { suggest, tokens, aisleOf, AISLE_ORDER } from './match.js';
 import { parseIngredient } from './parser.js';
@@ -475,7 +475,6 @@ export function planView(el) {
   const fmt = (d) => d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
 
   el.innerHTML = `
-    ${switchTabs('week')}
     <div class="page-head"><h1>Menu della settimana</h1>
       <div class="row nowrap week-nav">
         <button class="btn icon" data-w="-1" aria-label="Settimana precedente">‹</button>
@@ -483,6 +482,7 @@ export function planView(el) {
         <button class="btn icon" data-w="1" aria-label="Settimana successiva">›</button>
       </div>
     </div>
+    ${switchTabs('week')}
     <div class="row mb">
       <button class="btn primary" data-act="auto">Compila automaticamente</button>
       <button class="btn" data-act="shop">Crea lista della spesa</button>
@@ -496,7 +496,7 @@ export function planView(el) {
           ${entries.filter((p) => p.date === iso && p.meal === k).map((p) => {
             const r = p.recipeId && store.get('recipes', p.recipeId);
             const name = r ? r.title : (p.title || '?');
-            return `<div class="plan-item" data-id="${p.id}" draggable="true">${r ? `<a href="#/r/${r.id}" draggable="false">${esc(recipeEmoji(r))} ${esc(r.title)}</a>` : `<span class="free">${esc(name)}</span>`}${r ? `<button data-swap title="Proponi un altro piatto" aria-label="Cambia ${esc(name)} con un altro piatto">↻</button>` : ''}<button data-del title="Togli dal menu" aria-label="Togli ${esc(name)} dal menu">✕</button><button class="pi-more" data-pmore aria-label="Azioni per ${esc(name)}">⋯</button></div>`;
+            return `<div class="plan-item" data-id="${p.id}" draggable="true">${r ? `<a href="#/r/${r.id}" draggable="false">${miniTile(r)}${esc(r.title)}</a>` : `<span class="free">${esc(name)}</span>`}${r ? `<button data-swap title="Proponi un altro piatto" aria-label="Cambia ${esc(name)} con un altro piatto">↻</button>` : ''}<button data-del title="Togli dal menu" aria-label="Togli ${esc(name)} dal menu">✕</button><button class="pi-more" data-pmore aria-label="Azioni per ${esc(name)}">⋯</button></div>`;
           }).join('')}
           <button class="add-slot" data-add="${iso}|${k}" aria-label="Aggiungi ${label.toLowerCase()} di ${DAY_NAMES[i].toLowerCase()}">＋ Aggiungi</button></div>`).join('')}
       </div>`;
