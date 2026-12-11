@@ -481,6 +481,15 @@ label.shop-item { align-items: center; gap: 12px; padding: 12px 8px 12px 14px; m
 .shop-edit svg { width: 18px; height: 18px; }
 .shop-edit:hover { color: var(--olive); background: color-mix(in srgb, var(--olive) 10%, transparent); }
 .shop-edit:focus-visible { outline: 2px solid var(--sea); outline-offset: -2px; }
+/* Supermercato: icona piccola su ogni voce e filtro della lista */
+.shop-mk { flex: none; min-width: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0 6px; }
+.shop-mk:hover { background: color-mix(in srgb, var(--olive) 10%, transparent); }
+.shop-mk:focus-visible { outline: 2px solid var(--sea); outline-offset: -2px; }
+.mk-logo { display: block; height: 20px; width: auto; max-width: 52px; }
+.mk-empty { width: 14px; height: 14px; border: 1.5px dashed var(--muted); border-radius: 50%; opacity: .6; }
+.shop-filter { margin: 0 0 10px; }
+.shop-filter .mk-logo { height: 14px; max-width: 34px; margin-right: 6px; }
+.pick-list li button .mk-logo { height: 22px; margin-right: 10px; }
 .shop-done { margin-top: 34px; }
 .shop-done h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .shop-done .row { margin-bottom: 12px; }
@@ -568,7 +577,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
 }
 
 @media print {
-  .nav, .fab, .no-print, .timers, .toast, .shop-add, .shop-bar, .sync-pill, .shop-edit, .shop-del { display: none !important; }
+  .nav, .fab, .no-print, .timers, .toast, .shop-add, .shop-bar, .sync-pill, .shop-edit, .shop-del, .shop-mk, .shop-filter { display: none !important; }
   .view { margin: 0; padding: 0; }
   body { background: #fff; color: #000; }
   .card { box-shadow: none; border: 0; padding: 0; }

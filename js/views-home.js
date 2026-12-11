@@ -230,7 +230,7 @@ function staplesTab(tab) {
 }
 
 // ===================== SPESA =====================
-const shopState = { group: true, pinned: new Set() };
+const shopState = { group: true, pinned: new Set(), market: null };
 const shopKey = (name) => tokens(name).join(' ');
 
 /** Prodotti suggeriti per l'aggiunta rapida: i più comprati, poi quelli comuni. */
@@ -281,13 +281,15 @@ export function shoppingView(el) {
   const items = store.list('shopping');
   const pinned = shopState.pinned;
   const toBuy = items.filter((i) => !i.checked);
-  const shown = items.filter((i) => !i.checked || pinned.has(i.id));
-  const done = items.filter((i) => i.checked && !pinned.has(i.id));
+  const inMarket = (i) => !shopState.market || (shopState.market === 'none' ? !i.market : i.market === shopState.market);
+  const shown = items.filter((i) => (!i.checked || pinned.has(i.id)) && inMarket(i));
+  const done = items.filter((i) => i.checked && !pinned.has(i.id) && inMarket(i));
   const inCart = items.filter((i) => i.checked).length;
   const wa = store.state.settings.wa || {};
   const row = (it) => `<div class="shop-item ${it.checked ? 'checked' : ''}" data-id="${it.id}">
       <label class="shop-check"><input type="checkbox" ${it.checked ? 'checked' : ''}>
         <span class="txt">${esc(shoppingText(it))}${it.recipes?.length ? `<span class="from">per ${esc(it.recipes.join(', '))}</span>` : ''}</span></label>
+      ${marketButton(it)}
       <button class="shop-edit" data-edit aria-label="Modifica ${esc(it.name)}" title="Modifica">${ic('pencil')}</button>
       <button class="shop-del" data-del aria-label="Togli ${esc(it.name)} dalla lista" title="Togli dalla lista">${DEL_ICON}</button></div>`;
   let list = '';
@@ -309,11 +311,12 @@ export function shoppingView(el) {
       ${toBuy.length ? `<button class="btn sm wa" data-act="wa" title="Manda la lista su WhatsApp">${WA_ICON}<span>${wa.phone ? `A ${esc(wa.name || 'contatto preferito')}` : 'WhatsApp'}</span></button>` : ''}
       <button class="btn sm icon" data-act="more" aria-label="Altre azioni per la lista" title="Altre azioni">⋯</button>
     </div>
+    ${marketFilter(items)}
     <div class="shop-add">
       <div class="add-row"><input type="text" id="add" placeholder="Aggiungi un prodotto" aria-label="Aggiungi un prodotto alla lista" autocomplete="off" enterkeyhint="done"><button class="btn primary" data-act="add">Aggiungi</button></div>
       ${quick.length ? `<div class="chips quick-chips" aria-label="Aggiungi al volo">${quick.map((n) => `<button class="chip quick" data-quick="${esc(n)}">＋ ${esc(n)}</button>`).join('')}</div>` : ''}
     </div>
-    ${shown.length ? list : `<div class="empty"><span class="big">${ic('cart')}</span>${done.length ? 'Hai preso tutto!' : 'La lista è vuota.'}${done.length ? '' : '<div class="row mt" style="justify-content:center"><button class="btn sm" data-act="fromplan">Dal menu della settimana</button><button class="btn sm" data-act="fromrecipe">Da una ricetta</button></div>'}</div>`}
+    ${shown.length ? list : `<div class="empty"><span class="big">${ic('cart')}</span>${done.length ? 'Hai preso tutto!' : shopState.market ? 'Nessun prodotto per questo supermercato.' : 'La lista è vuota.'}${done.length ? '' : '<div class="row mt" style="justify-content:center"><button class="btn sm" data-act="fromplan">Dal menu della settimana</button><button class="btn sm" data-act="fromrecipe">Da una ricetta</button></div>'}</div>`}
     ${done.length ? `<section class="shop-done"><h2>Nel carrello <span class="muted">(${done.length})</span></h2>
         <div class="row"><button class="btn sm" data-act="topantry">Sposta in dispensa</button><button class="btn sm ghost" data-act="cleardone">Togli dalla lista</button></div>
         <div class="shop-group">${done.map(row).join('')}</div></section>` : ''}`;
@@ -345,6 +348,10 @@ export function shoppingView(el) {
     if (c) { const all = store.list('shopping'); c.innerHTML = countText(all.filter((i) => !i.checked).length, all.filter((i) => i.checked).length); }
   });
   el.addEventListener('click', async (e) => {
+    const mkb = e.target.closest('[data-market]');
+    if (mkb) { pickMarket(store.get('shopping', mkb.closest('[data-id]').dataset.id), redraw); return; }
+    const mf = e.target.closest('[data-filter]');
+    if (mf) { shopState.market = mf.dataset.filter === 'all' ? null : mf.dataset.filter; redraw(); return; }
     const ed = e.target.closest('[data-edit]');
     if (ed) { editShopItem(store.get('shopping', ed.closest('[data-id]').dataset.id), redraw); return; }
     const del = e.target.closest('[data-del]');
@@ -385,6 +392,54 @@ export function shoppingView(el) {
       redraw();
     } else if (a === 'fromrecipe') await addFromRecipe(redraw);
     else if (a === 'fromplan') { await shopFromWeek(startOfWeek(new Date())); redraw(); }
+  });
+}
+
+const MARKETS = [
+  { id: 'esselunga', name: 'Esselunga' },
+  { id: 'eurospin', name: 'Eurospin' },
+  { id: 'iper', name: 'Iper' },
+  { id: 'lidl', name: 'Lidl' },
+];
+const MARKET_BY_ID = Object.fromEntries(MARKETS.map((m) => [m.id, m]));
+
+/** Logo del supermercato, ridotto per stare nelle righe (img/markets, altezza 44 px). */
+function marketBadge(id) {
+  return `<img class="mk-logo" src="img/markets/${id}.png" alt="" aria-hidden="true">`;
+}
+
+/** Icona da toccare su ogni voce: mostra il supermercato scelto, o un cerchio vuoto. */
+function marketButton(it) {
+  const m = MARKET_BY_ID[it.market];
+  const label = m ? `Supermercato: ${m.name}. Cambia` : 'Scegli il supermercato';
+  return `<button class="shop-mk" data-market aria-label="${esc(label)}" title="${esc(label)}">${m ? marketBadge(it.market) : '<span class="mk-empty" aria-hidden="true"></span>'}</button>`;
+}
+
+/** Filtro della lista per supermercato; compare quando almeno una voce ha un supermercato. */
+function marketFilter(items) {
+  if (!items.some((i) => i.market) && !shopState.market) return '';
+  const chip = (val, label, badge = '') => {
+    const on = val === 'all' ? !shopState.market : shopState.market === val;
+    return `<button class="chip ${on ? 'on' : ''}" data-filter="${val}" aria-pressed="${on}">${badge}${esc(label)}</button>`;
+  };
+  return `<div class="chips shop-filter" role="group" aria-label="Filtra per supermercato">${chip('all', 'Tutti')}${MARKETS.map((m) => chip(m.id, m.name, marketBadge(m.id))).join('')}</div>`;
+}
+
+/** Finestra per scegliere dove si compra una voce. */
+function pickMarket(it, redraw) {
+  const m = openModal(`
+    <header><h2>Dove compri «${esc(it.name)}»?</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
+    <div class="mbody"><ul class="pick-list">
+      ${MARKETS.map((mk) => `<li><button data-m="${mk.id}" ${it.market === mk.id ? 'aria-current="true"' : ''}>${marketBadge(mk.id)}${esc(mk.name)}</button></li>`).join('')}
+      <li><button data-m="">Nessun supermercato</button></li>
+    </ul></div>`);
+  m.el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-m]');
+    if (!b) return;
+    it.market = b.dataset.m;
+    store.upsert('shopping', it);
+    m.close();
+    redraw();
   });
 }
 
