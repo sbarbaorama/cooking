@@ -1,12 +1,12 @@
 // Schermate: dispensa e suggerimenti, lista della spesa, menu settimanale, impostazioni
 import * as store from './store.js';
 import {
-  esc, toast, confirmDialog, isoDate, addDays, startOfWeek, DAY_NAMES, fmtDateTime, download, miniTile, now, WA_ICON, shareWhatsApp, refreshView, normPhone,
+  esc, toast, confirmDialog, isoDate, addDays, startOfWeek, DAY_NAMES, fmtDateTime, download, miniTile, now, WA_ICON, shareWhatsApp, refreshView, normPhone, fmtQty,
 } from './utils.js';
 import { suggest, tokens, aisleOf, AISLE_ORDER } from './match.js';
 import { parseIngredient } from './parser.js';
 import { STYLES, styleCounts, fillWeek, suggestFor, profile } from './menu.js';
-import { thumb, hydrateImages, addToShopping, shoppingText, pickRecipe, openModal } from './ui.js';
+import { thumb, hydrateImages, addToShopping, shoppingText, pickRecipe, openModal, normUnit } from './ui.js';
 import { isConfigured, sync, testConnection, guessDevice, NET_ERROR } from './github.js';
 import { loadSamples } from './views.js';
 import { appVersion, checkForUpdate, forceUpdate } from './version.js';
@@ -288,6 +288,7 @@ export function shoppingView(el) {
   const row = (it) => `<div class="shop-item ${it.checked ? 'checked' : ''}" data-id="${it.id}">
       <label class="shop-check"><input type="checkbox" ${it.checked ? 'checked' : ''}>
         <span class="txt">${esc(shoppingText(it))}${it.recipes?.length ? `<span class="from">per ${esc(it.recipes.join(', '))}</span>` : ''}</span></label>
+      <button class="shop-edit" data-edit aria-label="Modifica ${esc(it.name)}" title="Modifica">${ic('pencil')}</button>
       <button class="shop-del" data-del aria-label="Togli ${esc(it.name)} dalla lista" title="Togli dalla lista">${DEL_ICON}</button></div>`;
   let list = '';
   if (shopState.group) {
@@ -344,6 +345,8 @@ export function shoppingView(el) {
     if (c) { const all = store.list('shopping'); c.innerHTML = countText(all.filter((i) => !i.checked).length, all.filter((i) => i.checked).length); }
   });
   el.addEventListener('click', async (e) => {
+    const ed = e.target.closest('[data-edit]');
+    if (ed) { editShopItem(store.get('shopping', ed.closest('[data-id]').dataset.id), redraw); return; }
     const del = e.target.closest('[data-del]');
     if (del) {
       const it = store.get('shopping', del.closest('[data-id]').dataset.id);
@@ -382,6 +385,46 @@ export function shoppingView(el) {
       redraw();
     } else if (a === 'fromrecipe') await addFromRecipe(redraw);
     else if (a === 'fromplan') { await shopFromWeek(startOfWeek(new Date())); redraw(); }
+  });
+}
+
+const SHOP_UNITS = ['g', 'kg', 'ml', 'l', 'cucchiai', 'cucchiaini', 'pezzi', 'spicchi', 'fette'];
+
+/** Finestra per cambiare nome, quantità, unità e reparto di un prodotto della lista. */
+function editShopItem(it, redraw) {
+  const m = openModal(`
+    <header><h2>Modifica prodotto</h2><button class="btn ghost icon" data-close aria-label="Chiudi">${ic('x')}</button></header>
+    <form class="mbody stack" id="shop-edit" autocomplete="off" novalidate>
+      <label class="field"><span>Prodotto</span><input type="text" name="name" value="${esc(it.name)}" enterkeyhint="done"></label>
+      <div class="row">
+        <label class="field" style="flex:1 1 120px"><span>Quantità</span><input type="text" name="qty" inputmode="decimal" value="${it.qty != null ? fmtQty(it.qty) : ''}" placeholder="es. 500"></label>
+        <label class="field" style="flex:1 1 120px"><span>Unità</span><input type="text" name="unit" list="shop-units" value="${esc(it.unit || '')}" placeholder="es. g"></label>
+      </div>
+      <datalist id="shop-units">${SHOP_UNITS.map((u) => `<option value="${u}">`).join('')}</datalist>
+      <label class="field"><span>Reparto</span><select name="aisle">${AISLE_ORDER.map((a) => `<option ${a === (it.aisle || aisleOf(it.name)) ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
+      <div class="row mt"><button class="btn primary" type="submit">Salva</button><button class="btn ghost" type="button" data-close>Annulla</button></div>
+    </form>`);
+  m.el.querySelector('#shop-edit').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const name = String(fd.get('name') || '').trim();
+    if (!name) { toast('Scrivi il nome del prodotto'); return; }
+    const key = tokens(name).join(' ');
+    const clash = store.list('shopping').find((i) => i.id !== it.id && !i.checked && i.key === key);
+    if (clash) { toast(`“${clash.name}” è già nella lista`); return; }
+    const rawQty = String(fd.get('qty') || '').trim().replace(',', '.');
+    const typedQty = rawQty === '' ? null : Number(rawQty);
+    if (typedQty !== null && !(typedQty > 0)) { toast('La quantità deve essere un numero maggiore di zero'); return; }
+    const [unit, mult] = normUnit(String(fd.get('unit') || '').trim());
+    it.name = name;
+    it.key = key;
+    it.qty = typedQty === null ? null : typedQty * mult;
+    it.unit = typedQty === null ? '' : unit;
+    it.aisle = String(fd.get('aisle') || aisleOf(name));
+    store.upsert('shopping', it);
+    m.close();
+    redraw();
+    toast('Prodotto modificato');
   });
 }
 

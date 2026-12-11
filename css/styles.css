@@ -474,6 +474,13 @@ label.shop-item { align-items: center; gap: 12px; padding: 12px 8px 12px 14px; m
 .shop-del svg { width: 18px; height: 18px; }
 .shop-del:hover { color: var(--danger); background: var(--danger-soft); }
 .shop-del:focus-visible { outline: 2px solid var(--sea); outline-offset: -2px; }
+.shop-edit {
+  flex: none; width: 44px; border: 0; background: linear-gradient(var(--border), var(--border)) left center / 1px 56% no-repeat; color: var(--muted); cursor: pointer;
+  display: grid; place-items: center;
+}
+.shop-edit svg { width: 18px; height: 18px; }
+.shop-edit:hover { color: var(--olive); background: color-mix(in srgb, var(--olive) 10%, transparent); }
+.shop-edit:focus-visible { outline: 2px solid var(--sea); outline-offset: -2px; }
 .shop-done { margin-top: 34px; }
 .shop-done h2 { margin: 0 0 10px; font-size: 1.05rem; }
 .shop-done .row { margin-bottom: 12px; }
@@ -561,7 +568,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
 }
 
 @media print {
-  .nav, .fab, .no-print, .timers, .toast, .shop-add, .shop-bar, .sync-pill, .shop-del { display: none !important; }
+  .nav, .fab, .no-print, .timers, .toast, .shop-add, .shop-bar, .sync-pill, .shop-edit, .shop-del { display: none !important; }
   .view { margin: 0; padding: 0; }
   body { background: #fff; color: #000; }
   .card { box-shadow: none; border: 0; padding: 0; }
